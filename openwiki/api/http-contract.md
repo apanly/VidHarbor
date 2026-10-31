@@ -1,36 +1,110 @@
 ---
-type: HTTP API 契约
-title: HTTP 路由、错误与流式接口
-description: 说明 Express API 的中间件、资源路由、分页、错误响应、SSE 和下载 Range 语义。
-tags: [api, http]
+type: HTTP 应用与 API 契约
+title: HTTP 应用与 API 契约
+description: 说明 Web 页面和 `/api` 的路由装配、请求防护与统一错误语义，并覆盖分页、任务快照、下载 SSE 及安全文件传输。
+tags: [api, http, express, security]
+verified:
+  - by: openwiki/0.7.2
+    at: 2026-10-31T15:11:20.586Z
+sources:
+  - id: openwiki-source-03f3a0ca56d51da4cb46f7fa
+    resource: repo://src/app.ts
+  - id: openwiki-source-198604e930e645fde95804c1
+    resource: repo://src/errors.ts
+  - id: openwiki-source-956c634089a5c43d9837264d
+    resource: repo://src/http/file-stream.ts
+  - id: openwiki-source-c527bedd972c347abe18d7f7
+    resource: repo://src/http/pagination.ts
+  - id: openwiki-source-e9a7718a47393eae527e362a
+    resource: repo://src/http/same-origin.ts
+  - id: openwiki-source-32b2208fe556da72eddf6ac3
+    resource: repo://src/routes/authorizations.ts
+  - id: openwiki-source-d9ad80634aab76b9d943a5d1
+    resource: repo://src/routes/downloads.ts
+  - id: openwiki-source-09944cc7a9118eeb3bfad47f
+    resource: repo://src/routes/yt-dlp-tasks.ts
+  - id: openwiki-source-3b39333881bf98480227668e
+    resource: repo://src/yt-dlp-task-manager.ts
+  - id: openwiki-source-64c8192171b66a28226ed5ab
+    resource: repo://test/integration/http-contract.test.ts
+generated: { by: "openwiki/0.7.2", at: "2026-10-31T15:11:20.586Z" }
 ---
 
-# HTTP 路由、错误与流式接口
+# HTTP 应用与 API 契约
 
-`createApp()` 在所有 `/api` 响应上设置 JSON 类型，并依次应用 `requireSameOrigin`、内容类型守卫和 `express.json()`；Cookie 上传是唯一例外，`POST`/`PUT /authorizations/cookies/:platform` 必须是 `application/octet-stream` 且以请求流交给授权服务，其他 POST/PUT/PATCH 必须为 JSON。JSON 解析失败会转换为 `VALIDATION_ERROR`。未捕获异常不回显原始消息或堆栈，避免泄露代理/Cookie 路径；错误处理器只在服务端以结构化 `api_internal_error` 记录方法、路径和错误类名，再向客户端返回通用 `PERSISTENCE_ERROR`。
+应用将 HTML 页面与 JSON API 明确分开：`createApp()` 把 API 装载在 `/api`，随后才装载 EJS 页面路由；`createApiRouter()` 是将数据库、下载挂载目录、运行时协调器、下载队列、Cookie 授权服务和 `YtDlpTaskManager` 注入各资源路由的组合根。路由层负责 HTTP 边界、形状校验和响应码，频道、下载等持久化与状态规则由服务层拥有（分别见[频道工作流](../channels/workflow.md)和[下载工作流](../downloads/workflow.md)）。
 
-`BusinessError` 与 `ERROR_HTTP_STATUS` 是稳定错误面：400 是参数/Origin/媒体类型问题；404 是不存在或不可用文件；409 是名称、引用、重复下载和删除竞争；416 是 Range；422 是域验证、平台/元数据和下载根问题；500 是持久化失败。响应固定为 `{ "error": { "code", "message" } }`。所有 ID 路径参数必须是正的安全整数。
+```mermaid
+sequenceDiagram
+    participant Client
+    participant App as Express app
+    participant Guard as Origin and body guards
+    participant Router as API router
+    participant Service
+    participant Errors as API error handler
+    Client->>App: request to /api
+    App->>Guard: set JSON then evaluate guards
+    alt unsafe write with wrong origin
+        Guard-->>Errors: VALIDATION_ERROR
+    else wrong media type or invalid JSON
+        Guard-->>Errors: VALIDATION_ERROR
+    else valid request
+        Guard->>Router: parsed JSON or cookie stream
+        Router->>Service: validated operation
+        Service-->>Router: result or BusinessError
+        Router-->>Client: success response
+    end
+    Errors-->>Client: JSON error envelope
+```
 
-## 资源路由
+该图展示 `/api` 请求先经过同源与媒体类型边界检查，再由资源路由调用服务；同源检查不是认证机制。
 
-| 路由族 | 方法与关键行为 | 所有者 |
+## 装配边界与页面表面
+
+`src/routes/pages.ts` 提供非 API 的 GET 页面：`/`、`/settings`、`/authorizations`、`/channels`、`/channels/:id`、`/notifications`、`/downloads`、`/downloads/preview`、`/database` 与 `/guide`；`/public` 由静态中间件提供。页面根据 `vidharbor_language` Cookie 选择语言、注入翻译数据；API 不根据该 Cookie 改变协议或增加 `Content-Language`。前端交互表面与本地化约定见[Web 界面与国际化](../web/interface-and-i18n.md)。
+
+API router 的资源归属如下。表格刻意描述表面与所有权，而非复制每个成功响应字段。
+
+| 前缀 | 表面 | 路由与服务责任 |
 | --- | --- | --- |
-| `/api/settings`、`/api/proxies` | 设置读取/更新；代理 CRUD | `services/settings.ts`、`services/proxy.ts` |
-| `/api/authorizations/cookies` | 已配置列表、流式创建/替换、引用安全删除 | `CookieAuthorizationService` |
-| `/api/channels` | 频道 CRUD、首次同步、检查、暂停/恢复、视频/检查分页 | `services/channel.ts` |
-| `/api/notifications` | 分页、单条/批量/全部标已读 | `services/notification.ts` |
-| `/api/downloads` | 直连/频道创建与预览、最近目标文件夹、列表/详情、取消、重试、已完成归档移动、删除、媒体 | `services/download.ts` |
-| `/api/yt-dlp/tasks` | 进程内任务快照 | `YtDlpTaskManager` |
-| `/api/database` | 表列表和 prepared statement 只读 SQL | `routes/database.ts` |
+| `/api/settings`、`/api/proxies` | 设置读写、下载根配置、代理 CRUD | `settings` 和 `proxy` 服务处理配置、持久化与引用约束。 |
+| `/api/authorizations/cookies` | 已配置 Cookie 授权列表、创建/替换、删除 | `CookieAuthorizationService` 消费二进制请求流；删除前路由检查是否仍被频道引用。 |
+| `/api/channels` | 频道 CRUD、首次同步、检查、暂停/恢复、更新、视频与检查记录分页 | 路由在选中 YouTube/Bilibili Cookie 授权时确认其已配置，并将异步同步/检查交给频道服务和任务管理器。 |
+| `/api/notifications` | 通知分页及单条、批量、全部标为已读 | 通知服务拥有读取状态。 |
+| `/api/downloads` | 直连预览/创建、频道批量创建、列表/详情、取消、重试、移动、删除、目录、媒体 | 下载服务拥有队列、文件路径与生命周期；创建及重试异步接受时使用 `202`。 |
+| `/api/yt-dlp/tasks` | 进程内 yt-dlp 任务快照 | 仅返回任务管理器当前快照，不能用来创建或取消任务。 |
+| `/api/database` | 表清单和 SQL 查询 | `/query` 只接受非空 `sql`，并拒绝非只读 prepared statement。 |
 
-列表分页统一用 `page` 正整数和 `PAGE_SIZE = 20`。频道视频、下载列表可用 `q` 做服务端标题筛选；下载 `tab` 是 active、completed、failed，分别映射活动、完成和失败终态集合。
+## 请求约束：同源保护不等于认证
 
-下载的创建面包括 `POST /api/downloads/direct/preview`（返回预览）和 `POST /api/downloads/direct`（202 创建），以及 `POST /api/downloads/channel`（202 批量创建）。频道请求精确包含 `videoIds`、`proxyId`、`targetSubdirectory`；移动请求 `POST /api/downloads/:id/move` 精确包含 `{ "targetSubdirectory": string | null }` 并返回 204，`null` 指下载根；`GET /api/downloads/folders` 返回最近使用的持久化子目录。路由只做请求形状和 ID 校验，创建与移动的状态、路径和并发约束由[下载工作流](../downloads/workflow.md)拥有。直连视频号的预览/创建额外要求元宝授权，见[微信视频号直连下载](../downloads/weixin.md)。
+所有 `/api` 响应在进入路由前默认设为 `application/json`。对 `POST`、`PUT`、`PATCH`、`DELETE`，`requireSameOrigin` 要求 `Host` 和 `Origin` 都存在，且 `Origin` 精确等于 `${request.protocol}://${host}`；缺失或不匹配返回 `400 VALIDATION_ERROR`。GET/HEAD 不经过该写操作检查。
 
-## 实时与文件接口
+这是对浏览器跨站写入的 same-origin/CSRF 边界，**不是用户身份认证或授权**：代码没有会话身份、Bearer token 或角色检查。部署时仍须将服务置于可信网络与正确的反向代理协议/Host 配置之后；相关暴露面与配置见[安全与配置](../operations/security-and-configuration.md)。
 
-`GET /api/downloads/events` 是 SSE：先发送当前分页快照，后每十秒重新查询，只有 JSON 字符串变化时发送 `event: downloads`。连接关闭时清理定时器和 `RuntimeCoordinator` 注册；服务器关闭也会结束全部此类流。
+写请求的内容类型在 JSON 解析之前检查：通常 `POST`、`PUT`、`PATCH` 必须是 `application/json`。唯一的路径例外是 `POST` 或 `PUT /api/authorizations/cookies/:platform`，它必须为 `application/octet-stream`，请求对象作为未缓冲流传给 Cookie 服务；相似路径、其他方法或其他写端点仍要求 JSON。JSON 语法错误也规范化为 `400 VALIDATION_ERROR`。资源路由继续进行严格的领域形状校验，例如动作端点要求空对象，下载移动请求仅允许 `targetSubdirectory`，ID 与 `page` 必须为正的安全整数。
 
-`GET /api/downloads/:id/{media,file,thumbnail}` 支持单一 `bytes=` Range 与 `HEAD`。读取前服务会重新做安全文件验证；成功范围返回 206 与 `Content-Range`，无效范围返回 416 和 `Content-Range: bytes */size`。`file` 设 attachment，media/thumbnail 内联。详见 [下载工作流](../downloads/workflow.md)。
+## 响应、业务错误与分页
 
-页面路由不是 API：`src/routes/pages.ts` 提供 `/`、`/settings`、`/authorizations`、`/channels`、`/notifications`、`/downloads`、`/database`、`/downloads/preview`、`/guide`、`/channels/:id` 与 `/public/*`。HTTP 契约的聚焦测试是 `test/integration/http-contract.test.ts`、`test/integration/download-api.test.ts`、`test/integration/settings-proxy-api.test.ts` 和 `test/integration/yt-dlp-tasks-api.test.ts`。
+成功响应由各端点定义，常以资源名包裹，如 `{ "download": ... }`、`{ "items": ..., "pagination": ... }`；无正文的取消、移动和删除使用 `204`。错误则是整个 API 的稳定约定：
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "..." } }
+```
+
+`BusinessError` 的 code 经 `ERROR_HTTP_STATUS` 映射：参数、Origin、媒体类型为 400；资源或不可用文件为 404；名称冲突、仍被引用、重复下载及删除竞争为 409；领域验证、平台/元数据和下载根问题为 422；Range 不满足为 416；持久化失败为 500。未知异常不会将原消息或堆栈发给客户端，而是记录不含敏感值的 `api_internal_error`（方法、路径、错误类名），并返回固定的 `500 PERSISTENCE_ERROR`。因此客户端应以 `error.code` 分支，而不是解析自然语言 `message`。
+
+分页复用 `PAGE_SIZE = 20`：`page` 缺省为 1，必须为十进制正整数且其 offset 为安全整数；响应分页元数据含 `page`、`pageSize`、`totalItems`、`totalPages`。频道列表、频道视频、频道检查、通知和下载列表采用此结构；频道视频与下载列表还接受未修剪的字符串 `q` 进行标题匹配。下载的 `tab` 可为 `active`、`completed`、`failed` 或缺省的全部：active 包含 pending/downloading/running/deleting，failed 包含 failed/canceled/interrupted。
+
+## 下载快照、SSE 与文件响应
+
+`GET /api/yt-dlp/tasks` 返回 `YtDlpTaskManager.getSnapshot()` 的按 ID 升序进程内视图。每项有类型、`queued`/`running`/`succeeded`/`failed`/`canceled` 状态、时间戳及失败原因；它不是数据库历史，也会在进程重启后消失。下载列表是数据库快照，而 `GET /api/downloads/events` 将相同的 page/tab/q 筛选结果以 SSE `event: downloads` 推送：连接立即发送一次，之后每 10 秒重查，仅在序列化 JSON 改变时发送。连接关闭会清除计时器、取消 `RuntimeCoordinator` 注册并结束响应；重查错误亦关闭流并报告运行时错误。消费者应把每个事件视为完整替换快照，而非增量补丁。
+
+`GET /api/downloads/:id/media`、`/file`、`/thumbnail` 由下载服务在每次读取前重新验证文件安全性。它们接受单一 `Range: bytes=start-end`、开放末端范围和后缀范围，并也按 GET handler 支持 HEAD：有效 Range 返回 `206` 与 `Content-Range`，无效范围返回 `416` 及 `Content-Range: bytes */size`；响应给出 `Accept-Ranges` 和正确的长度。`file` 使用 attachment，media 与 thumbnail 内联。文件流错误在响应已开始后销毁连接，否则转换为 `DOWNLOAD_FILE_UNAVAILABLE`；客户端过早断开时关闭可读流，避免句柄泄露。
+
+下载 API 的具体创建输入、路径限制、移动冲突与状态迁移属于[下载工作流](../downloads/workflow.md)；微信视频号的授权前提见[微信视频号直连下载](../downloads/weixin.md)。
+
+## 变更与验证重点
+
+扩展端点时，应在 `createApiRouter()` 装配 router，保持 `/api` 中间件顺序，并以 `BusinessError` 表达预期业务失败；不要让服务异常直接成为 HTTP 文本。若增加非 JSON 写上传，必须精确收窄 `requireJsonBody` 的路径例外，以免意外绕过 JSON 守卫。同样，新增文件响应应复用服务侧安全打开与流关闭模式，而非把持久化路径直接交给 Express。
+
+聚焦集成测试包括：`test/integration/http-contract.test.ts` 验证 JSON/二进制媒体类型、Origin 拒绝、解析错误和无秘密的未知错误；`test/integration/download-api.test.ts` 覆盖下载创建、SSE、Range、HEAD 和文件安全场景；`test/integration/yt-dlp-tasks-api.test.ts` 覆盖任务快照。这些测试使用真实 Express 服务器，因此可捕捉中间件顺序和连接语义的回归。

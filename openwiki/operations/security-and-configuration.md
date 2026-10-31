@@ -1,30 +1,113 @@
 ---
-type: 运维与安全
-title: 部署配置、凭据与文件安全
-description: 说明 VidHarbor 的可信内网边界、挂载和环境配置、代理与 Cookie 凭据生命周期，以及下载文件防护。
-tags: [security, operations]
+type: 运维安全指南
+title: 安全、配置、凭据与文件系统安全
+description: 说明 VidHarbor 的可信部署边界、启动配置和持久化要求，以及 Cookie、代理凭据、同源请求与下载文件的防护控制。
+tags: [security, operations, configuration, credentials, filesystem]
+verified:
+  - by: openwiki/0.7.2
+    at: 2026-10-31T15:11:20.586Z
+sources:
+  - id: openwiki-source-3a44815832a872f4778f822b
+    resource: repo://SECURITY.md
+  - id: openwiki-source-03f3a0ca56d51da4cb46f7fa
+    resource: repo://src/app.ts
+  - id: openwiki-source-2b68006c6421e01c95988dcc
+    resource: repo://src/config.ts
+  - id: openwiki-source-38d5bce26accf558f16b6ddf
+    resource: repo://src/filesystem.ts
+  - id: openwiki-source-e9a7718a47393eae527e362a
+    resource: repo://src/http/same-origin.ts
+  - id: openwiki-source-30251934397a2f490ed8dbae
+    resource: repo://src/redaction.ts
+  - id: openwiki-source-32b2208fe556da72eddf6ac3
+    resource: repo://src/routes/authorizations.ts
+  - id: openwiki-source-d9b845a7425932c3767a237e
+    resource: repo://src/server.ts
+  - id: openwiki-source-ddab7907b96e887eb4c4faf9
+    resource: repo://src/services/cookie-authorization.ts
+  - id: openwiki-source-71e51fdd587e66e3fc3f092c
+    resource: repo://src/services/download.ts
+  - id: openwiki-source-ac8d78708fbfe0044e8179d3
+    resource: repo://src/services/proxy.ts
+  - id: openwiki-source-c81e95770efa839b8d682b84
+    resource: repo://test/integration/cookie-authorization-api.test.ts
+generated: { by: "openwiki/0.7.2", at: "2026-10-31T15:11:20.586Z" }
 ---
 
-# 部署配置、凭据与文件安全
+# 安全、配置、凭据与文件系统安全
 
-VidHarbor 没有登录、用户隔离或授权系统，只能部署到可信内网。`requireSameOrigin` 仅要求所有写请求的 `Origin` 精确等于请求协议和 `Host`，是 CSRF 限制而不是身份认证；不要将服务端口直接暴露到公网。数据库浏览 API 虽拒绝写 SQL，但查询结果仍可能含代理凭据。
+## 信任边界：仅限可信私有网络
 
-## 配置、挂载和代理
+VidHarbor **没有认证、授权、用户隔离或面向公网的安全边界**。它只适合单用户 localhost 或可信私有网络；绝不可将应用端口直接发布到互联网。任何能够访问应用的人都能操作其 API；尤其 SQLite 中可能保存明文代理凭据，且只读数据库页面可向访问者显示这些值。因此，应把应用、数据库卷、下载卷和运维备份都置于同一受控访问边界中。
 
-`src/config.ts` 从 `PORT`、`DATABASE_PATH`、`DOWNLOADS_MOUNT_PATH` 读取配置，默认分别为 `3000`、`/data/vidharbor.db`、`/downloads`。启动前必须能访问下载挂载，并能执行 yt-dlp 与 ffmpeg。`/data` 同时保存数据库和 `cookies/`，`/downloads` 保存归档；两者均须持久化和受备份保护。
+`requireSameOrigin` 是写请求的 CSRF 缓解措施，不是认证：它只对 `POST`、`PUT`、`PATCH`、`DELETE` 要求 `Origin` 存在，并精确匹配 `${request.protocol}://${Host}`；读请求不检查。反向代理必须保留一致的浏览器可见协议和 `Host`，否则写 API 会被拒绝。即使同源检查通过，也不代表请求者可信，不能据此将服务暴露给不可信客户端。
 
-`src/services/settings.ts` 保存全局检查间隔和下载并发，下载根只从部署配置暴露。并发更新需重启，原因见 [运行时架构](../architecture/overview.md)。代理支持 `http`、`https`、`socks5`，数据库中保存完整 URL（可能含凭据）；响应只返回用户名和遮罩密码。代理被频道引用时不能删除。失败原因经 `src/redaction.ts` 擦除代理 URL/凭据；不要把原始代理 URL 写进日志或文档。
+API 内部错误日志有意只记录方法、路径和错误类别，避免未知异常中的代理凭据、Cookie 路径等敏感值外泄；运维侧也不应另行记录原始 Cookie、代理 URL、数据库内容或私有媒体 URL。
 
-## Cookie 授权存储
+## 部署配置、挂载与启动顺序
 
-`CookieAuthorizationService` 管理 youtube、bilibili、x、facebook、douyin、yuanbao 六个固定平台，每个平台最多一个 `*.cookies.txt`。YouTube/Bilibili 频道可选择同平台授权；频道初始同步、手动检查、定时检查和频道视频下载会把 Cookie 文件路径传给 yt-dlp。普通直连下载会按 URL 所属平台自动使用已配置的同平台 Cookie，并把同一文件传给元数据探测、媒体下载和缩略图下载；未选择授权的频道不使用 Cookie。
+`loadConfig()` 读取以下环境变量；端口缺失时使用默认值，若 `PORT` 不是 1–65535 的整数则启动配置失败。
 
-`yuanbao` 授权是[微信视频号直连下载](../downloads/weixin.md)的专属前置条件：服务用其中匹配元宝端点的 Cookie 构造解析请求，再以来源校验头请求视频号 feed 取得媒体地址，**不会**将元宝 Cookie 作为 yt-dlp 参数透传。该分离防止元宝登录凭据被发送到已解析的 CDN 媒体 URL。
+| 变量 | 默认值 | 运维含义 |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP 监听端口；仅让可信网络路径可达。 |
+| `DATABASE_PATH` | `/data/vidharbor.db` | SQLite 数据库位置；其父目录也是 Cookie 目录的基准。 |
+| `DOWNLOADS_MOUNT_PATH` | `/downloads` | 可下载文件系统挂载的根边界。 |
 
-上传是未缓冲的 `application/octet-stream` 请求。服务流式验证 Netscape 格式：至少一条数据记录、恰好七个 tab 字段、有效域/布尔字段/数字过期字段，并支持 `#HttpOnly_`。它以 `wx` 创建每平台固定临时文件、权限 `0600`、同步后 rename 原子替换；目录权限为 `0700`。启动会删除遗留临时文件并收紧已有文件权限，每个平台的写操作在进程内串行化。API 只返回 `configured` 和更新时间，永不回读内容；授权被频道引用时拒绝删除。
+启动先确认 `DOWNLOADS_MOUNT_PATH` 是目录且具备读、写、进入权限，并执行 `yt-dlp --version` 和 `ffmpeg -version`。随后服务在 `dirname(DATABASE_PATH)/cookies` 初始化 Cookie 存储、打开并迁移数据库、恢复中断状态，再创建下载 worker 和调度器，最后才监听 HTTP。任一前置检查或初始化失败都会使启动失败并清理已创建的运行资源。
 
-Cookie 等同登录凭据。不得将其传入聊天、截图、日志、工单、Git 或备份外部存储。`test/unit/cookie-authorization.test.ts` 与 `test/integration/cookie-authorization-api.test.ts` 覆盖格式、原子替换、权限、同源、非泄露和引用保护。
+默认布局下，`/data`（数据库及 `/data/cookies`）和 `/downloads` 都应是持久化卷，并以最小权限、加密/受控备份和受限恢复流程保护。不要把数据库或 Cookie 目录放在可由不可信用户读取的宿主路径；备份同样含有秘密。下载并发从 SQLite 的单例 settings 行读取以构造 `YtDlpTaskManager`，所以修改该值仅影响下一次启动创建的 worker，而非已经运行的 worker。
 
-## 下载文件边界
+## 代理：凭据存储、呈现与故障脱敏
 
-`validateDownloadRoot()` 要求绝对路径，经 `realpath` 后位于真实下载挂载内且可读写进入。`validateDownloadFile()` 要求解析后的常规文件同时位于真实挂载和根内，以 `O_NOFOLLOW` 打开，并校验打开后 dev/inode 未变化，降低符号链接和验证后替换攻击。worker 的临时目录、归档与删除隔离目录也经过包含关系检查。修改路径或删除逻辑时先运行 `test/unit/filesystem.test.ts` 和 `test/integration/download-delete-recovery.test.ts`。
+代理只接受 `http`、`https`、`socks5`，端口为 1–65535；用户名和密码必须同时提供或同时省略。服务把结构化输入编码为完整 `proxy_url` 写入 SQLite，因此该数据库是凭据存储，不应当作可分享的诊断工件。对列表、创建和更新响应，密码只以保留前两个字符并追加星号的 `maskedPassword` 给出；仍应将用户名和代理端点视为敏感元数据。
+
+删除代理前会查询频道引用；仍有频道使用时返回 `PROXY_IN_USE`，防止配置悬空。运行时收集数据库中的已知 `proxy_url`，对 worker stderr、恢复失败和运行失败信息替换完整 URL 及 userinfo，并限制 stderr 为 4 KiB、最终失败原因为 1 KiB；这是一层针对已知值的防线，而不是将原始 URL 写入日志的许可。
+
+## Cookie 授权：秘密文件而非可导出数据
+
+`CookieAuthorizationService` 管理固定平台 `youtube`、`bilibili`、`x`、`facebook`、`douyin`、`yuanbao`，每个平台至多一个固定名的 Netscape Cookie 文件。其 HTTP 路由只列出已配置平台的 `platform`、`configured`、`updatedAt`，并提供新建、替换和删除；**没有**读取或下载 Cookie 内容的 API，也不应将原始 Cookie 暴露为支持的运维操作。
+
+```mermaid
+sequenceDiagram
+    participant Browser
+    participant API as API router
+    participant Guard as Same-origin guard
+    participant Cookies as Cookie service
+    participant Disk as Cookie directory
+    Browser->>Guard: write request with Origin
+    Guard->>API: exact origin accepted
+    API->>Cookies: stream request body
+    Cookies->>Cookies: validate Netscape records
+    Cookies->>Disk: create 0600 pending file
+    Cookies->>Disk: sync then rename
+    Cookies-->>API: public configuration metadata
+    API-->>Browser: platform configured updatedAt
+```
+
+上图展示 Cookie 上传或替换的写入路径；响应不包含 Cookie 字节或文件路径。
+
+上传必须使用未缓冲的 `application/octet-stream` 请求。服务流式验证 Netscape 格式：文件至少有一条数据记录，每条恰有七个 tab 分隔字段，域、布尔字段和数字过期字段必须有效，并支持 `#HttpOnly_` 前缀。每平台操作在单个进程内串行：先以 `wx` 创建权限 `0600` 的固定临时文件，写入、验证并 `sync()` 后原子 `rename` 为正式文件。初始化创建/收紧 Cookie 目录为 `0700`、收紧既有正式文件为 `0600`，并移除遗留临时文件；异常会清理未提交临时文件并以不含内容的持久化错误报告。
+
+删除还受数据库频道引用保护：频道选择某授权平台时，删除返回 `AUTHORIZATION_IN_USE`。频道下载仅在频道明确选择授权时取得该平台文件；普通直连下载则按 URL 主机自动匹配 YouTube、Bilibili、X/Twitter、Facebook 或抖音的已配置文件，并把同一路径传给元数据探测和后续下载。Cookie 是登录凭据：不要发送到聊天、截图、日志、工单、Git 或外部备份。
+
+`yuanbao` 是[微信视频号直连下载](../downloads/weixin.md)的专用前置条件。服务用它解析视频号分享链接；其 Cookie 文件路径与一般 yt-dlp Cookie 路径分开传递，避免将元宝登录 Cookie 透传给解析后的媒体下载。
+
+## 下载根、名称和文件句柄安全
+
+下载路径的边界不是字符串前缀。`validateDownloadRoot()` 要求下载根和挂载路径均为绝对路径，分别 `realpath` 并确认都是目录；真实下载根必须包含于真实挂载，且具有读、写、进入权限。不可用时返回 `DOWNLOAD_ROOT_UNAVAILABLE`，越过挂载时返回 `DOWNLOAD_ROOT_OUTSIDE_MOUNT`。服务以此限制配置/恢复工作只能落在部署者指定的下载挂载内。
+
+`validateDownloadFile()` 在打开现有输出文件前重复验证根，解析输出路径的真实路径，并要求它同时位于真实挂载和下载根中、是可读常规文件。随后以 `O_RDONLY | O_NOFOLLOW` 打开，并比较验证时与打开后文件的 `dev`/`ino`；不一致、符号链接、替换或其他文件系统问题统一拒绝为 `DOWNLOAD_FILE_UNAVAILABLE`。调用者应使用返回的已验证句柄而非再次按路径打开文件，以保留这项 TOCTOU 防护。
+
+用户可控的频道名和目标子目录也受限制：名称不能为空、带首尾空白、非 NFC、`.`/`..`、含 `/` 或 `\\`、控制/代理 Unicode 字符，且最多 80 个 Unicode 字符和 255 UTF-8 字节；子目录逐段应用同一校验。修改下载、删除、归档或恢复路径逻辑时，必须保持真实路径包含关系和已验证句柄这一不变量。
+
+## 运维验证重点
+
+变更此区域时，至少运行覆盖相应边界的测试：
+
+- `test/integration/cookie-authorization-api.test.ts`：同源拒绝、二进制上传、Cookie 响应不泄露、无内容读取路由及频道引用删除保护。
+- `test/integration/settings-proxy-services.test.ts`：settings 单例、代理协议/输入约束、SQLite 中的凭据存储形式、遮罩响应与引用保护。
+- `test/unit/filesystem.test.ts`：下载根、路径包含、符号链接和验证后替换防护。
+- `test/integration/download-delete-recovery.test.ts`：下载删除与恢复过程的文件系统边界。
+
+相关的接口状态码和请求格式见 [HTTP 合约](../api/http-contract.md)；下载运行与恢复流程见[下载工作流](../downloads/workflow.md)，镜像/发布配置见[构建与发布](build-and-release.md)。

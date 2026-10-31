@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:5caddf5b074b76baac5b7d19e4ca722936afa1c557a024ba8cc8b02a3490b106",
+  "claims": [
+    {
+      "id": "claim_76278e9e83264bb094d1cd56044a168e",
+      "statement": "YtDlpTaskManager accepts five fixed task types, creates ordered in-memory snapshots with queued/running/succeeded/failed/canceled states, queues only media_download tasks under a fixed positive download concurrency, and starts all other types independently in a microtask.",
+      "evidence": [
+        {
+          "resource": "repo://src/yt-dlp-task-manager.ts#L151-L180",
+          "version": "repo-lines-v1:sha256:5148e1cf5077198566b57f0c11fca4f90ff66093565878059ca792eb4a963bff:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4ODAzNGI1ZThkY2EyM2E0MzRjMTA3NTJiMzliYWVhNTc2NTQ4NDhhMzRmNjM3OTg3NzExNTkzNWNkMDMyMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiMjNmZTIyNmI1ZjFkZDE1MGI3MWNjYjM3M2ZhOGJiOGI0YWVkZjY4ZDY3MWU1MDk4ZWFhNmFjNTk3MzNjZTcifQ"
+        },
+        {
+          "resource": "repo://src/yt-dlp-task-manager.ts#L182-L252",
+          "version": "repo-lines-v1:sha256:b15ab20dd9981ff8d618d729112461fe40b5c4827807de06bee9224711e06e0d:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwODUxYmQ1NTk5NjBmYjY2MzAyNmY5OTAwMzA3OWY0ZmZmOWJiYjY1MTFmODQxNWM4NGZjYjdhMmU4ZWNmNzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNmOTNiOTIzNGM1YTBiNDJiZmU2MDg0YzVkNDFjZDg4MmQ3OWM4ZmY2MzQxMGI5NDZlMDJkYTA0NmZmNzIxYzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM1YTIyOTI4YzVhZTkyMGM3MTAzNzAyZGI5OTc1OTMzMWYxNWNiNzU2ZjhhMjRmZTU0ODlhYzNkOGUyYTc3MjgifQ"
+        },
+        {
+          "resource": "repo://src/yt-dlp-task-manager.ts#L20-L35",
+          "version": "repo-lines-v1:sha256:e217d3539cb6affc14a42a7db11dae0156f80335e050fcbb692ef6e2075ea99b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlOTgzYjJiZWZmYjA0NTQzZWQ5ZDgzNDBkOWE0ODY3ZGRmZmEyYzNhODhjY2YyYjJmMDIwZGM4ZGM2ZTY2MTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2NTRmOGU3NmZjYmI1Y2FmNjI3YTYxNzc2MjU4NDg4MTlmZTIwY2M3NjcxY2E0YzRjY2Q4MjQwNDY2MjdiMGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA0YzFkOWUwYWMxZjliMjdhNTgxODA5OTY5Y2VlZDk2MTZkZmU4NDUzYjM0ZjUzZDRlNjE4MTk2OTdkMTQyMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhYjI2MzRmYzg2ZDU4MDk1Yjg2ZjU0ZDk1OTdmNTRiN2M4NTc4MzcxMzg0NGQxMzUxZjQ5MmU2NDcyODE5NzIifQ"
+        },
+        {
+          "resource": "repo://src/yt-dlp-task-manager.ts#L289-L339",
+          "version": "repo-lines-v1:sha256:b8ab38b76ed807609ca2a77b311d9efdaf49e847632dbd568f562499fe7b120c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmNjA2YWFkMmNhNTRhMTM0MzliZTY5MDZmMmRiN2RhMjAyNmM3ZjI5MTg5MDBhOTkyNDY1NmFmZmY0OGYxNTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ3Y2MzNTRjODM0YTEyN2YzNzZlY2ZiZTU4YzU5M2RmYWMxNjcwOWY4M2ZhNWM3YmI4MTUwMzNlODA5OTgzMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAyNjViMjFkMTZkOWUyZTFiN2NkODZjMzZmMmViOGEyYmUyMGZhMGEyYzNmMGIyNmI1M2QyZmYzMDdhMTI4N2IifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a6062a27bc7c4fb9b11da8dd01bf8738",
+      "statement": "Task snapshots are process-local and expose only ID, type, status, timestamps, and a failure reason; the tasks API is read-only and does not expose task payloads, URLs, proxy data, process/control objects, or business results.",
+      "evidence": [
+        {
+          "resource": "repo://src/yt-dlp-task-manager.ts#L240-L252",
+          "version": "repo-lines-v1:sha256:3447968c263565124851a5749b0db71ca3def86f81dd337a2f559caeca365577:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2ZGU5YzU0MTMxNTY4MjY5NjYyMzA4NWQxZmNjZTJiNjE1YzliMTJlMzMzNDRjYzc0N2I1OGQxNWZlOWZkMzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNhOGRkNzc3NzMzOTNkYTU3MTcwYWFmYmFjNWYxNTczYWMxYmU5MGJkZmZmOWIxNWE0NGM1ZDY3MjVhYWFkYjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM1YTIyOTI4YzVhZTkyMGM3MTAzNzAyZGI5OTc1OTMzMWYxNWNiNzU2ZjhhMjRmZTU0ODlhYzNkOGUyYTc3MjgifQ"
+        },
+        {
+          "resource": "repo://src/yt-dlp-task-manager.ts#L71-L89",
+          "version": "repo-lines-v1:sha256:3f1812587d1c71574f2f866191a6f621b25ea686b22893b1ad0e72f90d561c34:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MjlkNmNiMWRlODU2OGQ2MWFmMmNkNjk5NjAwOTRmMDc5YTgzMjFkZDMzMWY5Mzg5OTBjZTJiZjAxMjFhMTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMxOGYxNjE2N2NlNjJlNmM3MTU5ZDQzNDhlMjc2NjM4MjY2N2QyOGRjZmNkYWE3NDE4N2Y2YTRlM2M1ZjE3NmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2ZmZlM2NlZTMzNDAyMzk3YTk1OWRmZjY2OGY3NjhiMjZiOTYxNzFjYWM4ZmY0NzQwNzg2YWUyNDk2MzkwZTkifQ"
+        },
+        {
+          "resource": "repo://test/integration/yt-dlp-tasks-api.test.ts#L186-L211",
+          "version": "repo-lines-v1:sha256:b8bb13d45462d4c2ea9ef9441640dbe2a971712998cd3a4eaf46438ac713ff9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiNmZlYThmNGMzYWNmMWM3MDlmNDVkNTBhY2Y5YjhkYWI1MmY2OTBlNGVkMTNkNDk0Y2I3NTVhZjNiYmFmMDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1ZWYwMWJjMDhkYmMzYjYzZTRlNzVlYTNkMjZhNWI5NDE4OTE4NzdlMjdhZDg5MTMyOWM4NDExZDdkOGRjNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQzZjI1Yzg0YWIyNjRlNjRmODcwNmUzZTNlZDI2YWYzYmYyYjlhYWExMzVkZWViNGRlYjdiNDdkZGEyNWUzYzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjZjliMDlhYWY0OWUwZTljZDc4ZGJjZWRiZTE3NWFjN2MzODNhYmEwMDE2YTg0OWNiYjg0NDg4MmEyMGY1YzAifQ"
+        },
+        {
+          "resource": "repo://test/integration/yt-dlp-tasks-api.test.ts#L62-L180",
+          "version": "repo-lines-v1:sha256:e3f7f4d65bfb26500a0743679d3a360e0123ea7bd512597c58899ebbed8e27e2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjMTJmZGU2YTYwYmNlYzk4MjQxMzkyZDFiZDc5OTFkYTcxZDYwNTRmOTllNTM5ZDRmYTAzMmZiZGM2YjRmMDE4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzY2QwMzFkY2ViMmUzYmM0ZjJiMjc2ZTZlM2Y0NGE3ODM1OTQ4MGExYzFkNzJhMGUwNDBjNzU1OGRhOTgwZGYyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxYTY3NzIxMzgzNTY1NzJlZWQyNDRkZmNmZDc0ZTNjZDdmZjk1ZDM0ZDZlMWVjMTA5ZWNlNTA4MGQ4MzAyMDg5In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_15cdb15f1e604ca9b6a19ce8d9b857fb",
+      "statement": "The server loads download concurrency once while starting and constructs the shared YtDlpTaskManager from it, so changes to the stored setting do not alter the already constructed manager; a new process also begins task IDs and in-memory history anew.",
+      "evidence": [
+        {
+          "resource": "repo://src/server.ts#L225-L247",
+          "version": "repo-lines-v1:sha256:beea7421bc7c82cb68f1253ae508144a38ed403371b24146a4a2799a83c401d9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyMmRmZDc2M2E2YTFiOGU5MmJiYTU5MjQzY2Q2M2JjNzk5OTE3ZjQ3ZTExYzZkYjcyZGZlNTY3MGUzOTU2NzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiYTM3NDIzNjBhMjA1ZDAwNWU2OWM3ZmFkNGI4M2FmN2ZjNGY2ODdjOTJiZWUwNmRjODlhM2NhZmJlOGYxYWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4NTdiYzgwYTQ1YjRkOGMyMGM5ZWEzMTk2MWRhYjM1N2YxYTViZjE0ODM2ZmYxNjAxMTUyNmVkMzJkYjMzZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwZjczNDUyNjJjNzlhODBkZTNmYzVhNzEzMzM2ZTk4ZjQyOTQ4MTk5YjE2MDhmY2RmZWY5NzE3ZmMxYjlmYjYifQ"
+        },
+        {
+          "resource": "repo://src/yt-dlp-task-manager.ts#L151-L180",
+          "version": "repo-lines-v1:sha256:5148e1cf5077198566b57f0c11fca4f90ff66093565878059ca792eb4a963bff:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4ODAzNGI1ZThkY2EyM2E0MzRjMTA3NTJiMzliYWVhNTc2NTQ4NDhhMzRmNjM3OTg3NzExNTkzNWNkMDMyMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiMjNmZTIyNmI1ZjFkZDE1MGI3MWNjYjM3M2ZhOGJiOGI0YWVkZjY4ZDY3MWU1MDk4ZWFhNmFjNTk3MzNjZTcifQ"
+        },
+        {
+          "resource": "repo://src/yt-dlp-task-manager.ts#L155-L159",
+          "version": "repo-lines-v1:sha256:aaca3b28fda283ef30cde0d855bf84110a3c964a88cd69cac06ed50ba0e93d64:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjgzNjFjM2I2M2QxY2IxNGRlMzk0OTg1YzEyNDM5ODM5MTI0YWMwNjE1OGEyNGU1YWU2NGVjODRkNmRkZTMxZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWE5NDdkMDgwMjdhODBlNzNmMDBlNmU2MzBhNmI2ZDZlYTgzZjI5YzRkYjNhOTc1ODM0MDZhMWYwMTdjMGZlYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGVlOWJkNGVmYzlmYWQwNmQxNjUzZDY3YTZlYjc4M2U2ODM0MGY5YTEzMmE5ZDNjZDczYjQ4OGUwZjU1ZTk0ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDZkNjc5MWYyM2MwMTNkNzMwNDg4NGI3NzAxMGRhY2FhOWQ5NDhlYWI1MWU2Njk2OWQwYmNhY2MyYzcyZTVmNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_575641d935f6448086ac20456ea93084",
+      "statement": "Cancelling a queued task removes it from the download queue, while cancelling a running task aborts its controller and waits for settlement; stop prevents future submissions, cancels all active tasks, and aggregates cancellation-wait failures.",
+      "evidence": [
+        {
+          "resource": "repo://src/yt-dlp-task-manager.ts#L182-L185",
+          "version": "repo-lines-v1:sha256:1f8faed8a67d8d0480611fcacf7812ce30d3d431ebe34c7159966e4ad61a94bd:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjA4NTFiZDU1OTk2MGZiNjYzMDI2Zjk5MDAzMDc5ZjRmZmY5YmJiNjUxMWY4NDE1Yzg0ZmNiN2EyZThlY2Y3NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2Y5M2I5MjM0YzVhMGI0MmJmZTYwODRjNWQ0MWNkODgyZDc5YzhmZjYzNDEwYjk0NmUwMmRhMDQ2ZmY3MjFjMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWY5MTM0NDNjODQ2M2UyYmNmZTgxNmJmNTQxNTRhMWQ3NmMxOGVkODhhYmM3ZmU5MWVkMjkxZTgxODRmNGUwYSJ9"
+        },
+        {
+          "resource": "repo://src/yt-dlp-task-manager.ts#L254-L287",
+          "version": "repo-lines-v1:sha256:1edc8d94538397580b7f7676fe7c5562a25e6142b577d3b7354c12e690f20542:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NjgyNTc4YmZiYWFmYjdlMGYyMjU1MTQ4MjU0MjYyZDAyNjRhODU4Yjk3NDE5NTdmMmJkYWJmZDI1NTJjNDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyNzQ2ZTdiMjg4M2E0YjI5YWI2Y2E2OGZmZjUzNzM1NWRjZWMzM2Q5OTJlN2I2YzI3ZTllMmIxNDU4ODQ5ZTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkMDljNDdmZDJhOTVhN2I5OGVlNzA0Mjk4ZjY1MjdiMDY4NjJlMzI2ZTIzMTkzYzczNmUzYWFiOGZmYTY4MzcifQ"
+        },
+        {
+          "resource": "repo://src/yt-dlp-task-manager.ts#L341-L382",
+          "version": "repo-lines-v1:sha256:0683e3d1344d957be9cc5592faa45485eda88138ce0e6051e4819e794e27b333:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkNjg3NGM2MjA0NTQwZWRiMWY4YjhlOTEwNjFjOWRkMzFmMmNlNDVlNGQ3NGQ1ZWFmMjFmZmY2Y2ZhOGVlODgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFlYTI2MTJjNTA5ZGI3YmI1ZGFkODhiNjZlY2ZjNzc1NDhkMGRkYmUxMzI4Y2E5YTVjOTVjNjA1ZTg0M2JjZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyNzI2MmZiMDdjZmUyYjE0ZjAwMzU5YzNkYmU4ZTQ1ZGY0NmY5MjQxNjA4NWE1ODlhNjZkNDMxNGEzY2ZmZWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8de640b4e8ef45889562c34316a205f4",
+      "statement": "The yt-dlp wrapper spawns detached process groups without a shell and kills the whole group on timeout, inactivity, cancellation, or output-handler failure; it applies common ignore-config, Node runtime, and socket-timeout arguments.",
+      "evidence": [
+        {
+          "resource": "repo://src/yt-dlp.ts#L294-L317",
+          "version": "repo-lines-v1:sha256:96a1726e41d7c06f9c7b1843a0b6c1c129c481da6330a79023852d19139bdba5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0Zjk0ODIxMzJiZjRhODA2OTZiODhiMzc4ZWNmNGIwZGYzZDM0MjY0NGI2NThjYTZhZTMwYmRjMjkwYzIxNDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1MjY0MmJlOWMxMGU5NzgyMTBiNzZhYWFkYjQ4Y2I4MmYxZjI3NTQwODgwNTg1OWVmOTJjYjVlNmMxMjk3NGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkMGYyZDNhM2FhZGEyNzU4NjQ1NzhkMGE0MzkxNTYzOGQ1NDNmZWNhMmM5NDg1OGRiOTQxMjExZTg2Y2VmMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4MzE1MTExNzc2MDFkZTIyN2UwYmU1ZGYwZmE3ODUwNWU5NmFhMDExM2M1ODgwNTY0ZmYwODYxZTM1ODhlNzkifQ"
+        },
+        {
+          "resource": "repo://src/yt-dlp.ts#L6-L11",
+          "version": "repo-lines-v1:sha256:c65688a7f9c41cdf146cb0dfaa82fac492f537b521019fabc391c07d2e3e18af:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTgwOTQ2OTVhMzFhZDI4YmY5M2U1OTMzMTlkZDNkYmVhYmQ0ZmE0YzFhY2EzNTk4MDA4MDQ4Yjc1NzljMWI1YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzkyZmJjMDJkZGYzNmJiMThiOTY0MDA4M2U0NjJmY2VjMjcwOWFiMTBjZDBlNTdiYjk4YzcxOGM1ZDkwYzdkYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTU5YmZjZmNiMmQ5N2E2N2EzMGIyMTVkYTY5MzBkOGU2M2M1NzNjNTc2YTNmODI4OTc3MDQ4MDBlZDBkN2Q1OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTJmZjI3MTBlM2M4NGI1ZDFlODAzNTQ4ZjUyNTMwYWQ2ZThiNzVkZTE1MzMzNWU2M2VjYTQ1YzBlMzg1MWQ1ZiJ9"
+        },
+        {
+          "resource": "repo://src/yt-dlp.ts#L88-L162",
+          "version": "repo-lines-v1:sha256:dbbaa6ec71dce0c1e6743acb8c811a43391058e0ad0797855b5b62b7a61fa8fe:eyJzZWxlY3RlZExpbmVDb3VudCI6NzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiM2MyMWUxYjhjNmJiNjFhNzYyYTdlMjA4M2FhMWJiNTljYWJhN2FkNjg0YzNmZDkxYTE3OGM3M2JkMzFjYWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliNjJmNjBkODU5MGE1NzljZjQ2ZjhkNjczNzhjNGM1NzJiOTYyY2VjY2RiOTBjN2E1ZjdiNDJiOTYwNzgyYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhYmYwYzM4MTI0NjlkOTVhODcwMTIxZjNlYTJmMjQyOTdhYTE1MTk1MDZmNzE0Mjk3ZTNmODQ4ZGE2MjI2ZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3NTEwNjFmZGZkYTRhMzRkMmI2MGZiZDk1ZTczN2E1NTNiYzA0NjY1NTRiNTc0ZWI3Y2EyZWI3MGJhNjVlN2EifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d5e58581873e490cb352928aff16a3a6",
+      "statement": "yt-dlp fetches are process-time-limited to 15 minutes, media downloads fail after 15 minutes without output and parse a dedicated progress line plus exactly one after_move filepath; captured stderr is capped at 8 KiB and wrapper-generated errors redact proxy URLs.",
+      "evidence": [
+        {
+          "resource": "repo://src/yt-dlp.ts#L165-L190",
+          "version": "repo-lines-v1:sha256:1b35116cc4d90236b31fa7dcaa7e56b255c301e711ee45f519e920378f7ff178:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwNjc1OWEyOGRhMzhiM2RhMDA4NjExMzE0ODJhMjViYzI2OGJjYWE4ODEzZjA1ZDc5NzY1NGMzOWJlZjMzNjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkOWUxMjU0NjQyNTU3NmQzZGVhZThjOWI5ZGJmMTI4ZDVkNmRkYWY1ZDdmZTg1NzkzNDkyN2RlZmZhM2I5ZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2ZWY0NmVmNzI5M2YzMTkwZjVlN2YyMDMwNmMwNDI0NDk2ZDQ4NzQ1Y2U5ZmVkN2U4N2I3YzcxMzM4YTdkZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNhZjY4MmExNzhjZTI4YzY3OGNkZTI1MDliNzdmYzE3MjE0ZjIyOWQ1NjlmMWZlZGY3YmU0ZWM5NWIzNzNjNDkifQ"
+        },
+        {
+          "resource": "repo://src/yt-dlp.ts#L320-L359",
+          "version": "repo-lines-v1:sha256:d55c2f68a5ff6280c5d3bc522003745175c6c0819a89643f3a4d23f8672617fa:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0NWEzZDQyZmI4MjgyZDY0YWNjNzg1MTA1NzZkY2Y3ZWEyMzAyNWRlZjY2YTljZjMzY2UwNDMzMjBlMjZhNmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkMjhkOTRhZDUzOWYyNDZmNTNlN2E3ZDlhZjcwZTEyZWQyNTRjMzA0MDQ0NTQyNWJmYzkxYzU4OGJmZjJmYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY2MjRmMTM5NTIxYTdlODYyOTMwYjBlZWM4YmE3NjQwZjkyYTU0NGZkODgwZjk5MzE2ZGU4YzU0ODAxM2UwMzgifQ"
+        },
+        {
+          "resource": "repo://src/yt-dlp.ts#L361-L442",
+          "version": "repo-lines-v1:sha256:b253f7d06fc840742c8daa6d6830facbeb686cdf68b39d991d8e1352f41add09:eyJzZWxlY3RlZExpbmVDb3VudCI6ODIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlZWIwYzllZTY1YzI0YjIyNmVmYmI4MmIwNTcxNzllOGRkYjQ4N2EyZjUzZGUzNWM3MTY0NTg0MmZkMmQ1NTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5YTg5OWEyODVmNWFjZjU1NWM1OTBkZjk1ZDNlZmE0MjIzY2VkZjU2YTE4OWE0NGFlNDlhYWVkZTY5MGYzMmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgxNTk2YTk4NDdmZTJjZDRiMzFiNGNlOTk1ODUzNDYwMWZkMDRhOGRiOTc1NmUwMzAwMTVlNGRiNzg1YjAzM2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxNWVkMWM5OWNkYjA5YjVmYzI3ODdhNTk3YTViNmZkMDA2ZjFlYjM1N2QwZWE2ZWJkNGE4YTcyOWYwNDEzNzgifQ"
+        },
+        {
+          "resource": "repo://src/yt-dlp.ts#L474-L509",
+          "version": "repo-lines-v1:sha256:1659bf5d59bd341eaf0f8d58a23da90fd1f7c9991b49027d57fac0af622c30f0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlMmM5ODhjZTAzM2M0N2MyNjQ5NGI2ZmY1NGY5ZGQ3MjM0MmI0NzlkOGYxOTIwYzU1MTE1ZjFhZGMwODQ2YjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NGZjMGMxNzNkMWVjM2ZjNTAxZDdkZmE5Mjg1NTAxYzUyN2NmYjQ3MTI1ODNkYTNjYzM2MTgwNTY2YjRiZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/yt-dlp.ts#L6-L11",
+          "version": "repo-lines-v1:sha256:c65688a7f9c41cdf146cb0dfaa82fac492f537b521019fabc391c07d2e3e18af:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTgwOTQ2OTVhMzFhZDI4YmY5M2U1OTMzMTlkZDNkYmVhYmQ0ZmE0YzFhY2EzNTk4MDA4MDQ4Yjc1NzljMWI1YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzkyZmJjMDJkZGYzNmJiMThiOTY0MDA4M2U0NjJmY2VjMjcwOWFiMTBjZDBlNTdiYjk4YzcxOGM1ZDkwYzdkYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTU5YmZjZmNiMmQ5N2E2N2EzMGIyMTVkYTY5MzBkOGU2M2M1NzNjNTc2YTNmODI4OTc3MDQ4MDBlZDBkN2Q1OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTJmZjI3MTBlM2M4NGI1ZDFlODAzNTQ4ZjUyNTMwYWQ2ZThiNzVkZTE1MzMzNWU2M2VjYTQ1YzBlMzg1MWQ1ZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_bd61bbf7563e49c4ad24294d6cbe8e7c",
+      "statement": "ChannelScheduler runs tick on a 60-second interval, considers only initially synchronized channels, uses a channel override or global interval and next_check_at fallback logic, and prevents overlapping checks for the same channel while allowing different channels to proceed together.",
+      "evidence": [
+        {
+          "resource": "repo://src/scheduler.ts#L5-L16",
+          "version": "repo-lines-v1:sha256:3a0643ff5ed980f143e1a8b6162aaa4c791dfc38037d06561b9a233197e431df:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3Njg5YTkzYzkyOWQ2YWQwMzNhNGQ3N2NlZmU4YjBiN2Y3NGJkOGYzM2E3M2Q4ZTdkNzM0ZjhmM2YwNTE3ZWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlkN2UzYjhiMjlkMjU0ZWM5NmIwMjFjODFjZTIzOWM2OTZkMTE3YTcxY2YxMTMzYzhiZmU4ZjI1ZjlhOWFkNmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmZmVkYWVmN2VmYmVjOGI5Mzg0OTYyNWFkNmZjOGE1NzczMjkwMTkwZjBkYWJiNzM0ZDdiMzAxMWMzNmQ2ZWQifQ"
+        },
+        {
+          "resource": "repo://src/scheduler.ts#L51-L87",
+          "version": "repo-lines-v1:sha256:2356b819bd9c482a3ad0b317c3ff515acc0fd67161d8a4199c6509118278fdcf:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1Yjc5NTJhYzI1NWUwY2M3NjIzODM5YzhhNTYwNGZlOGRmNmY1MTczYzU5M2VjODVmMjcwMGQyZTE3YmVhY2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NGZjMGMxNzNkMWVjM2ZjNTAxZDdkZmE5Mjg1NTAxYzUyN2NmYjQ3MTI1ODNkYTNjYzM2MTgwNTY2YjRiZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQxMmMyN2FhN2NiOGI2NjZmMDg5MGUyZTk2MDFhN2M0ZDEwY2JjMmRiMzFiMzlkNjIyNzAwNGFkOThjMTdkMzAifQ"
+        },
+        {
+          "resource": "repo://src/scheduler.ts#L89-L167",
+          "version": "repo-lines-v1:sha256:e215b0cf3656f4a2cffc26aa99fed3b72d75e90bdc309f9be7bce1f3b7211ba5:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyOWFhOGFkM2M2MTQ3YTdlMDA2OGViYTYxOTQ4ZGY4OTIyODllZmFiMjNjYzBhZGRiNjMwN2I0NmNmMjA4NTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NGZjMGMxNzNkMWVjM2ZjNTAxZDdkZmE5Mjg1NTAxYzUyN2NmYjQ3MTI1ODNkYTNjYzM2MTgwNTY2YjRiZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_452c570950c54bd98e6a54c1316b51bd",
+      "statement": "Scheduled channel checks are submitted as channel_scheduled_check tasks; fetch and metadata failures are recorded as channel business failures, and the scheduler treats those recorded failures and task cancellation as converged while escalating other rejected checks.",
+      "evidence": [
+        {
+          "resource": "repo://src/scheduler.ts#L155-L166",
+          "version": "repo-lines-v1:sha256:a388f3ec27a4db038278339f217b7d9a4886ebff469e085653909b55bc7e04d6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlNmVmZmIzZjg2OTNmMzU2MWI3MzY5MDMyM2RkNWQzMzU3ZTI2ZTdhZTMxZjMzZDdjYjE1OWNlZDM4ZDM5ZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBhZmQ4ZTcwODNlNjAzNGJiYmFlMjY5YThkZTM4YmJiMTE5NWVlNGI2ZGY2MWFjYzVhNTc5YjljN2FkYjUwM2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmNzM5YTA2YzFjYmIxMjQ0ZTMzNjNkMzhiY2Y5ZmE1MGNlODRmZWQzOTljMjE5M2EzYzdmMDhkNTk5MThiMmEifQ"
+        },
+        {
+          "resource": "repo://src/scheduler.ts#L43-L49",
+          "version": "repo-lines-v1:sha256:6f671ae70ad4eb516e78f8be4f368d017126666f8a0dcb11bc19f282cd6a26a6:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDc3ZjJhMWY5OGY4NDFmN2FjMzQ5OTk3YTYzNTA4NzcyZGJkN2U3ODk3OTMxOGZhOTZlN2I5OTBiOGE5ZTA4ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzQyMTQzNzQ1YWVkM2I4ZWY0YjJiYmVjYmUwZTBiZTUzODFkMGQyNDJmYTJmYWJjOWI1NzU2MTA1MWNhNjA3MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGU4NjlhMTUxOWU1NzM4OTk2ZWRmOGRiYjczMWFmMGE3MWYxZTYwZjliMWRlMGQ5N2NiOTcyMjI0ODdlYzkyNiJ9"
+        },
+        {
+          "resource": "repo://src/services/channel.ts#L1182-L1282",
+          "version": "repo-lines-v1:sha256:dd3a792f0f1d3409cd27d51b45090689c6bd4badc8981a325971be93d7c6f349:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxMTIwYzIwNGZmNWQ3YTBmYjMzZGQ2NWMyZGYyZGU4M2QyODFlOTJjM2Y3YmVlYWNhMWI1YzkzNTkyZjBkNzUwIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIyN2U1Nzg4ZDVkOWQ3M2QyNGE4MWRiYzBhNWE3NGJmYTgyYzljM2IzYWY5OWU1MmFmNzk2ZTkwYjQ2OGE4YTNkIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0MGUwYjkyZWE2OGMzYWM5N2IzMjdmMGJiYjJiMDhmNDlhZTE0NDVlNjRjMGI3NmE5ZjZjMjEwMTIwNmExNmEwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3ZmVhYzAxMWEzYTQ1ODA1NmVmNGI2Nzg1ZTU5MjI1MWRjNjU1MDlkOTlkYzk2ZWMxYzRiNjdhYzE5NDM3MjhjIn0"
+        },
+        {
+          "resource": "repo://src/services/channel.ts#L1305-L1323",
+          "version": "repo-lines-v1:sha256:e0b29473bb6caf0d8bb2979bd8b78031aba81886e5213ee12cdff279a2424489:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3NGI1OTJiNDlmZWIzYzhkZDY0YzFlOTQxMjJkMjVhMWQ5YzVhMjg1ZTM1NDE4OGE4OTQxNzIzMDgxMmQxOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwZTBiOTJlYTY4YzNhYzk3YjMyN2YwYmJiMmIwOGY0OWFlMTQ0NWU2NGMwYjc2YTlmNmMyMTAxMjA2YTE2YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFkMGIxZTgyMWRjZTFlZmI0NGQ3MzgyMWExMWIxMWFkOTQ1MzY3OWFhZDVhNWY1NDdhMDUyZmUwNTgyODViNzEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_399a445ec8d74228bc3b66ef85d143a3",
+      "statement": "Server shutdown stops the scheduler, stops the task manager, waits for the download worker to become idle, and only then closes the database; interrupted download records are separately recovered in persistent storage at startup.",
+      "evidence": [
+        {
+          "resource": "repo://src/download-worker.ts#L43-L90",
+          "version": "repo-lines-v1:sha256:a63bbd025876750b1c298b568e42334d366133d01921360f058fe9404265d4ea:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxY2Y1YzczNzg4YTI1ZjdmODQwMGVkYWFiNDliNTU2OGQ0NTU1NGViYTg0MGU3NTMwNTFjOWZjZGUzYmQyY2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNlNjBjNjJhNWNlZWFmMmQ0NjE0NDc2OTRiMDMwM2Y2NDE2MTQ0OGY1ZGNlNzMwY2NlZDk1NzM5Mzk1YzllNjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1Y2MyOTMzNmVmMzdmODYyYWZkNTEwYTUzMmFiMTBjZGVlZDg1MTFmZDE0MDc4YTIzZWZkMjQ1ODRjOGM2MGEifQ"
+        },
+        {
+          "resource": "repo://src/server.ts#L199-L247",
+          "version": "repo-lines-v1:sha256:67fb2583f8c62a1151f7c4e886b331432eea8974702a16ed00ceec29194c915d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyYTk0MWFiMWUxYmRhNjEzODJkODBjZTc2MGYyYzNjZjc5NDdkYWIyYTAzNGVhOGQ2OWRhNzJlZDYyYjBhMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiYTM3NDIzNjBhMjA1ZDAwNWU2OWM3ZmFkNGI4M2FmN2ZjNGY2ODdjOTJiZWUwNmRjODlhM2NhZmJlOGYxYWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA3MjMxMTI0Yjk0N2YzZGQ0ZjIyMjhlNTc0ZGZjOTU3OTA5OGQzZGIzZTRhMjIwNDUxZWVkZmM1YTU2ZDUyYmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwZjczNDUyNjJjNzlhODBkZTNmYzVhNzEzMzM2ZTk4ZjQyOTQ4MTk5YjE2MDhmY2RmZWY5NzE3ZmMxYjlmYjYifQ"
+        },
+        {
+          "resource": "repo://src/server.ts#L271-L310",
+          "version": "repo-lines-v1:sha256:5cf2a5926026b1c0463c378775e1ffe9d49e95b87ce0279dca5c11e834d3e6be:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhYzQ2MjM1YzY3ZjU5ZGUzYWQ4ZjkzMzUxYTYwNDE2ZDUyYTY5N2I5ZDM1YWVhZDljOTE1ZDA4NGE4MTMzNmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0YzFkZWMzZmY4NWQxMzA4YjBlYWFhMTJmNTNmMmNmZjQ3ZGI3OWQ4ZDdhNDFmMmY1NWM5Njc5ZTc4NDY4YWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIzZmI3NjAyNTY0OTllMDg1OWNjMWI1ZDRhMDM4NWE4NjM0NTQxZGE0NDNmMjM5M2JlMzAxYjE1NzUzNGQ2MzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiYWQ5YTNhZDA2YTUwM2VlNzQ1OTgwZmIyMGNhYWYwNTMxYjI3ZTgwODA4NmU4MWVkNmY0YTE4NmYzMjkxNDUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.2",
+    "at": "2026-10-31T15:11:20.586Z"
+  }
+}

@@ -1,13 +1,32 @@
 ---
-type: 业务工作流
-title: 下载创建、归档与删除
-description: 说明频道和直连下载如何经过 yt-dlp 队列、文件校验和 SQLite 状态机安全地归档、重试或删除。
-tags: [downloads, workflow]
+type: 下载生命周期
+title: 下载生命周期与本地归档工作流
+description: 说明用户显式创建的频道和直连下载，如何经由元数据探测、队列、yt-dlp、隔离归档、流式交付与可恢复删除完成全生命周期。
+tags: [downloads, workflow, yt-dlp, filesystem]
+verified:
+  - by: openwiki/0.7.2
+    at: 2026-10-31T15:11:20.586Z
+sources:
+  - id: openwiki-source-1024408ddb785dac3ca76564
+    resource: repo://src/download-worker.ts
+  - id: openwiki-source-38d5bce26accf558f16b6ddf
+    resource: repo://src/filesystem.ts
+  - id: openwiki-source-d9ad80634aab76b9d943a5d1
+    resource: repo://src/routes/downloads.ts
+  - id: openwiki-source-d9b845a7425932c3767a237e
+    resource: repo://src/server.ts
+  - id: openwiki-source-71e51fdd587e66e3fc3f092c
+    resource: repo://src/services/download.ts
+  - id: openwiki-source-3b39333881bf98480227668e
+    resource: repo://src/yt-dlp-task-manager.ts
+  - id: openwiki-source-9e54ab63f20309037dad7ed4
+    resource: repo://test/integration/download-delete-recovery.test.ts
+generated: { by: "openwiki/0.7.2", at: "2026-10-31T15:11:20.586Z" }
 ---
 
-# 下载创建、归档与删除
+# 下载生命周期与本地归档工作流
 
-下载域由 `src/routes/downloads.ts`、`src/services/download.ts` 与 `src/download-worker.ts` 共同拥有。路由是 HTTP 面，服务负责验证/持久化转换，`DownloadWorker` 是 `DownloadQueue` 实现并通过 [yt-dlp 运行时](../runtime/yt-dlp-and-scheduling.md) 执行介质任务。
+下载不是后台自动抓取频道的副作用：它由用户调用下载 API 显式发起。`src/routes/downloads.ts` 负责 HTTP 输入、列表和文件交付；`src/services/download.ts` 负责创建前验证、SQLite 状态转换、重试、移动和删除；`DownloadWorker` 把持久化记录交给共享的 `YtDlpTaskManager` 执行。调度器、元数据预览和媒体下载共用该管理器，但只有 `media_download` 受下载并发槽位限制，相关运行时约束见 [yt-dlp 与调度](../runtime/yt-dlp-and-scheduling.md)。
 
 ```mermaid
 sequenceDiagram
@@ -15,50 +34,103 @@ sequenceDiagram
   participant API
   participant Service
   participant DB
+  participant Manager
   participant Worker
   participant YtDlp
   Client->>API: POST channel or direct
-  API->>Service: validate and create
-  Service->>DB: insert pending
-  Service->>Worker: enqueue
-  Worker->>DB: pending to running
-  Worker->>YtDlp: download media
-  Worker->>YtDlp: try thumbnail
-  Worker->>DB: completed or failed
+  API->>Service: parse and validate input
+  Service->>Manager: metadata probe for normal direct URL
+  Manager->>YtDlp: fetch metadata
+  Service->>DB: insert pending download
+  Service->>Worker: enqueue persisted job
+  Worker->>Manager: submit media download
+  Manager->>YtDlp: download into per-ID temp directory
+  Worker->>DB: running progress updates
+  Worker->>YtDlp: optional thumbnail
+  Worker->>DB: completed or failed or canceled
 ```
 
-图示为创建后由 worker 认领、执行并收敛状态的下载主路径。
+图示为显式创建到 worker 收敛下载记录的主路径；普通直连创建在入库前额外探测元数据。
 
-## 创建与去重
+## 创建、验证与去重
 
-`POST /api/downloads/channel` 接受不重复的 `videoIds`、`proxyId`（`channel`、明确代理或直连）和 `targetSubdirectory`（字符串或 `null`），从频道视频加载平台、标题、URL 与频道代理。`POST /api/downloads/direct` 接受 HTTPS URL、可选代理、完整高级选项对象及目标子目录；普通平台先提交 `metadata_probe`，要求恰好一个结果且包含非空 `extractor_key`、标题和安全 ID。[微信视频号](weixin.md)是专用直连分支：创建和预览用元宝 Cookie 解析分享链接，不使用 yt-dlp 元数据探测或高级选项。两种路径都验证下载根，并拒绝同一 `(platform, platform_video_id)` 已处于 pending/running/completed/deleting 的记录；失败、取消和中断记录可以重试。
+- `POST /api/downloads/channel` 要求请求体恰有 `videoIds`、`proxyId` 和 `targetSubdirectory`。服务拒绝空数组、非法或重复视频 ID，从频道视频读取来源、平台和标题；`proxyId` 可为 `channel`、已有代理 ID 或 `null`。频道任务不保存高级下载选项。
+- `POST /api/downloads/direct` 与 `POST /api/downloads/direct/preview` 接受 HTTPS URL、可选代理、完整的 `advancedOptions` 对象和目标子目录。普通 URL 在 `metadata_probe` 中调用 yt-dlp，且结果必须具有安全的 `id`、非空 `extractor_key` 和标题；预览只返回解析结果，不创建记录或入队。可配置的 Cookie 会按 URL 平台取用。
+- [微信视频号](weixin.md) 是例外：服务以元宝 Cookie 解析分享 URL，禁止非默认高级选项，不走 yt-dlp 元数据探测；worker 在执行时再次解析临时媒体 URL，且不下载缩略图。
+- 创建前会验证下载根目录可读、可写、可进入，且其 `realpath` 位于配置的下载挂载路径内。`targetSubdirectory` 的每一段均不能是空白、`.`、`..`、路径分隔符或控制字符；worker 在实际创建目录后仍以真实路径和包含关系复验，不能把服务层字符串校验当作防符号链接保证。
 
-创建在 SQLite 中插入 `pending` 并保存代理 URL 快照和目标子目录。快照意味着以后编辑/删除代理不改变已创建任务。频道下载不带高级选项；普通直连任务保存媒体类型、格式、质量、转码、字幕、章节和时间段选项。`validateTargetSubdirectory()` 是服务层的唯一输入边界，worker 仍要在实际 `mkdir` 后做真实路径包含性检查。
+创建在 `BEGIN IMMEDIATE` 事务中插入 `pending`、`archive_layout = 'download_directory'`，然后才调用队列。记录保存代理 URL 快照而非代理外键，因此日后修改或删除代理不会改变任务的网络出口。相同 `(platform, platform_video_id)` 在 `pending`、`downloading`、`running`、`completed` 或 `deleting` 时不能再次创建；`failed`、`canceled`、`interrupted` 可由用户重试。
 
-## worker、归档与失败
+## 持久化状态机与终态
 
-`DownloadWorker.#run()` 仅原子地将 pending 转为 running。它在 `<root>/.vidharbor-tmp/<id>` 创建受目录边界验证的临时目录，接收 yt-dlp 的 `after_move:filepath`，要求任务目录只有非空普通文件，并可选下载一个缩略图。缩略图失败不影响主媒体；取消会中断全部后续工作。
+`downloads.status` 的完整持久化集合为 `pending`、`downloading`、`running`、`completed`、`failed`、`canceled`、`interrupted`、`deleting`。当前 worker 从 `pending` 直接认领为 `running`；`downloading` 仍被 API 展示、取消、去重和启动恢复识别，以兼容既有记录。`completed` 可移动、流式读取或进入删除协议；三个失败终态只能由显式 retry 或删除离开，绝不自动重试或续传。
 
-完成时 worker 在 `<root>/<targetSubdirectory>/<id>/` 或未指定子目录时 `<root>/<id>/` 创建归档目录，对每个产物创建硬链接，删除临时目录，然后将主输出路径、缩略图、字节数、完成时间与 `completed` 一次写入。归档或清理失败会移除已链接文件并记录 `failed`；worker 自身无法安全收敛的边界故障会向运行时报告。视频号 worker 会在实际执行前重新解析临时媒体 URL、跳过缩略图，并以分享短 ID 命名产物，详细约束见[微信视频号直连下载](weixin.md)。路径校验使用 `realpath`、包含关系、`O_NOFOLLOW` 及 inode/dev 对账，详见 [安全与配置](../operations/security-and-configuration.md)。
+```mermaid
+stateDiagram-v2
+  [*] --> pending: explicit create or retry
+  pending --> running: worker claims row
+  pending --> canceled: user cancels queued task
+  pending --> interrupted: restart recovery
+  downloading --> canceled: user cancels
+  downloading --> interrupted: restart recovery
+  running --> completed: archive and DB update
+  running --> failed: execution or archive failure
+  running --> canceled: cancellation
+  running --> interrupted: restart recovery
+  failed --> pending: explicit retry
+  canceled --> pending: explicit retry
+  interrupted --> pending: explicit retry
+  completed --> deleting: delete owner transition
+  deleting --> completed: safe delete rollback
+  deleting --> [*]: archive removed and row deleted
+  failed --> [*]: row delete
+  canceled --> [*]: row delete
+  interrupted --> [*]: row delete
+```
 
-取消只允许 pending/running/downloading，服务先写 `canceled` 再请求队列取消。重试只允许 failed/canceled/interrupted，清空产物、进度和时间戳，恢复 `pending` 后重新入队。进程重启不续传，活动记录变 `interrupted`，用户必须重试。
+图示覆盖下载记录的全部持久化状态；`downloading` 是可恢复的兼容中间状态，而非当前 worker 写入的常规转换。
 
-## 已完成归档的移动
+取消先在数据库把 `pending`、`running` 或 `downloading` 标为 `canceled`，清空速度和 ETA，并请求队列取消。队列中的任务会被移出；运行任务收到 `AbortSignal`，worker 在媒体、缩略图和归档循环之间检查取消。`retry` 仅允许 `failed`、`canceled`、`interrupted`：它清空输出、缩略图、大小、进度、退出码与时间戳，复位到 `pending` 后重新入队，并重新取得所需 Cookie；它不是恢复上一次 yt-dlp 进程。
 
-`GET /api/downloads/folders` 从已保存的非空 `target_subdirectory` 返回最近 20 个文件夹名，供界面复用；它不是对文件系统的目录遍历。`POST /api/downloads/:id/move` 的请求体必须恰有 `targetSubdirectory`，其中 `null` 表示下载根。`moveDownload()` 只处理 `completed` 且 `archive_layout = 'download_directory'` 的记录，拒绝当前文件夹、异常归档目录和已有目标 `<root>/<target>/<id>`。
+服务启动时先清理各记录对应的 `.vidharbor-tmp/<id>`，再将 `pending`、`downloading`、`running` 批量标为 `interrupted`，原因是服务在任务完成前重启。随后处理 `deleting` 恢复。因而重启不会自动重新排队、续传或重试，用户必须发起 retry。
 
-移动先验证下载根和当前归档的真实路径，以 `rename` 移动整个下载 ID 目录，再在 SQLite 更新主媒体路径、缩略图路径和 `target_subdirectory`；数据库更新未命中时会尝试回滚 rename。此协议依赖进程内下载操作串行化，**没有跨进程锁**：若引入外部文件管理器或多进程写入者，必须先设计跨进程锁，不能假定现有 rename 安全。移动的 HTTP 编排属于 [HTTP API](../api/http-contract.md)，路径包含性约束属于[安全与配置](../operations/security-and-configuration.md)。
+## worker、临时目录与原子归档边界
 
-## 文件服务与删除
+`DownloadWorker.enqueue()` 将每个记录提交为 `media_download`；管理器按配置并发数 FIFO 排出媒体任务。`#run()` 用条件更新保证仅 `pending -> running` 的调用者可执行，并把 yt-dlp 的进度写入 `progress_percent`、`speed_text`、`eta_seconds`。普通任务以 `%(id)s.%(ext)s` 输出，视频号以分享短 ID 命名，避免 CDN URL 的签名查询串成为过长文件名。
 
-完成任务的 `/media`、`/file`、`/thumbnail` 经 `getDownloadFile()` 或 `getDownloadThumbnail()` 再次验证路径后流式发送；支持 `Range`、`HEAD` 和 416 响应。`/media` 以内联方式服务，`/file` 强制附件。SSE `/api/downloads/events` 每十秒比较分页快照，仅变化时发送。
+工作文件位于 `<root>/.vidharbor-tmp/<id>`，完成归档位于 `<root>/<targetSubdirectory>/<id>/`，无子目录时为 `<root>/<id>/`。每个下载 ID 独占最终目录，目录内可包含主媒体、缩略图及 yt-dlp 产生的其他产物；这也是移动和整目录删除的单位。
 
-删除失败/取消/中断记录只删除行。删除完成记录是持久的两阶段过程：先验证主文件及新布局目录，使用 `BEGIN IMMEDIATE` 赢得 `completed -> deleting`，再把整个 `<root>/<id>`（或旧单文件）移入 `.vidharbor-delete/<id>` 隔离区、递归删除，最后删除行。失败时只有主媒体仍为非空安全普通文件才恢复 completed；否则保留 deleting，让启动恢复重试。`recoverDeletingDownloads()` 逐行重放该收敛步骤：归档仍在时继续隔离并删除，原归档和隔离区都不存在时只硬删除遗留行；任何非 `ENOENT` 的文件系统异常会失败关闭，留下 deleting 以待下一次成功启动。并发第二个请求得到 `DOWNLOAD_DELETE_IN_PROGRESS`。
+worker 的安全和完成顺序如下：
+
+1. 创建临时根与 ID 目录后，以 `realpath`、目录类型和根包含关系验证；不接受落在根外的解析路径。
+2. yt-dlp 返回 `after_move:filepath` 后，主路径必须是绝对路径且在任务目录内。任务目录必须非空，所有条目均为可读、非空普通文件，主文件必须有最终扩展名。
+3. 普通平台会尽力取得一张缩略图；缩略图失败本身不使媒体任务失败，但取消会中断该可选步骤。
+4. 创建最终 ID 目录并为每个已验证产物建立硬链接，删除临时目录，最后才以单条条件更新写入主路径、缩略图、大小、`progress = 100`、退出码和 `completed`。
+
+在完成更新前，归档链接、临时目录清理或状态写入出现错误会回滚已创建链接、记录失败并尽量清理临时目录。若回滚/清理或持久化边界无法安全收敛，worker 报告运行时失败并取消其他被跟踪任务，而不是假装任务已完成。失败原因会经脱敏处理，避免代理 URL 泄漏。
+
+## 移动、读取与进度观察
+
+`GET /api/downloads/folders` 从数据库中最近使用的非空 `target_subdirectory` 返回最多 20 个值，不扫描磁盘。`POST /api/downloads/:id/move` 的 body 必须仅含 `targetSubdirectory`，其中 `null` 表示下载根。它仅接受 `completed` 且 `download_directory` 布局的记录，验证当前主文件父目录恰为预期 ID 归档目录，拒绝原文件夹和已存在的目标，然后 `rename` 整个目录并更新主文件、缩略图路径及子目录；若数据库更新没有命中，会尝试 rename 回滚。
+
+该移动协议只有**进程内**串行化保证，没有跨进程锁。不要同时让外部文件管理器或第二个服务进程修改同一下载根；若要支持它们，必须先引入跨进程协调。
+
+只有 `completed` 记录可经 `/:id/media`、`/:id/file`、`/:id/thumbnail` 读取。每次读取都用 `validateDownloadFile()` 重新证明路径在真实下载根和挂载根内，是可读普通文件；以 `O_NOFOLLOW` 打开后还核对打开前后 inode/dev，防止验证与打开之间的替换。`media` 内联，`file` 设置附件下载；二者和缩略图均支持 `Range`、`HEAD`、206 部分响应，非法范围返回 416 并带 `Content-Range`。客户端提前断开时会关闭读取流。
+
+`GET /api/downloads/events` 是 SSE：先发送当前分页快照，随后每 10 秒比较同一列表快照，仅在变化时发送 `downloads` 事件。列表的 active 页包括 `pending`、`downloading`、`running`、`deleting`，failed 页合并 `failed`、`canceled`、`interrupted`。
+
+## 删除与启动恢复
+
+`failed`、`canceled`、`interrupted` 删除时仅删除数据库行。删除完成记录则是持久化的两阶段协议：先验证主媒体和 `download_directory` 的真实父目录，使用 `BEGIN IMMEDIATE` 赢得唯一的 `completed -> deleting` 转换；然后将整个 ID 归档目录（旧 `legacy_file` 布局则为单文件）移动到 `<root>/.vidharbor-delete/<id>` 隔离区，递归移除隔离内容，最后硬删除仍为 `deleting` 的行。并发的第二个 DELETE 不触碰文件，而得到 `DOWNLOAD_DELETE_IN_PROGRESS`。
+
+删除失败时，若能证明持久化主媒体仍是根内、非空普通文件，就将记录恢复为 `completed`；递归删除可能已经部分移除主媒体时，保留 `deleting`，避免把不完整归档宣称为完成。`recoverDeletingDownloads()` 在启动时逐行重放收敛：原归档存在则隔离后删除，隔离区存在则继续删除，两者都不存在则仅删除遗留行；只有 `ENOENT` 被当作不存在，其他 `realpath`/文件系统错误会失败关闭并留下 `deleting` 供下一次成功启动恢复。
+
+路径约束与文件句柄防护的详细背景见 [安全与配置](../operations/security-and-configuration.md)，端点的请求/响应契约见 [HTTP API](../api/http-contract.md)。
 
 ## 聚焦验证
 
-- `npm test -- --run test/integration/download-service.test.ts`：创建、目标子目录、移动、取消、重试和状态约束。
-- `npm test -- --run test/integration/download-api.test.ts`：文件夹、移动和请求体形状的 HTTP 契约。
-- `npm test -- --run test/integration/download-worker.test.ts`：归档、进度、取消、子目录真实路径检查及视频号 worker 边界。
-- `npm test -- --run test/integration/download-delete-recovery.test.ts`：删除隔离、部分失败和恢复。
-- `npm test -- --run test/unit/filesystem.test.ts test/unit/file-stream.test.ts`：路径和流关闭安全。
+- `npm test -- --run test/integration/download-service.test.ts`：创建、去重、子目录、取消、重试与移动状态约束。
+- `npm test -- --run test/integration/download-api.test.ts`：HTTP 请求体、文件夹、移动、SSE 和文件端点契约。
+- `npm test -- --run test/integration/download-worker.test.ts`：归档顺序、进度、取消、真实路径检查、视频号边界与 worker 故障。
+- `npm test -- --run test/integration/download-delete-recovery.test.ts`：隔离删除、部分递归删除、并发所有权及启动恢复。
+- `npm test -- --run test/unit/filesystem.test.ts test/unit/file-stream.test.ts`：下载根/文件的 realpath 与句柄安全，以及流提前关闭。

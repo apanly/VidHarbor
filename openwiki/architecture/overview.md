@@ -1,52 +1,101 @@
 ---
-type: 架构概览
-title: VidHarbor 运行时架构
-description: 说明单实例 VidHarbor 如何装配 HTTP、SQLite、yt-dlp、下载 worker 与频道调度，并定义启动、故障和关闭顺序。
-tags: [architecture, runtime]
+type: 运行时架构
+title: 运行时架构与生命周期
+description: 说明 VidHarbor 进程如何从配置和启动检查装配 SQLite、HTTP、yt-dlp worker 与频道调度器，并定义恢复、故障上报和有序停止的边界。
+tags: [architecture, runtime, lifecycle]
+verified:
+  - by: openwiki/0.7.2
+    at: 2026-10-31T15:11:20.586Z
+sources:
+  - id: openwiki-source-03f3a0ca56d51da4cb46f7fa
+    resource: repo://src/app.ts
+  - id: openwiki-source-2b68006c6421e01c95988dcc
+    resource: repo://src/config.ts
+  - id: openwiki-source-1024408ddb785dac3ca76564
+    resource: repo://src/download-worker.ts
+  - id: openwiki-source-720ac18d6392808c68f430c4
+    resource: repo://src/runtime.ts
+  - id: openwiki-source-087e7321e5f048dfb63dee60
+    resource: repo://src/scheduler.ts
+  - id: openwiki-source-d9b845a7425932c3767a237e
+    resource: repo://src/server.ts
+  - id: openwiki-source-3b39333881bf98480227668e
+    resource: repo://src/yt-dlp-task-manager.ts
+  - id: openwiki-source-6898b818e163a0bcdb42e56d
+    resource: repo://test/integration/restart-recovery.test.ts
+  - id: openwiki-source-2711fc1b02f8eb7572c265be
+    resource: repo://test/integration/server-lifecycle.test.ts
+generated: { by: "openwiki/0.7.2", at: "2026-10-31T15:11:20.586Z" }
 ---
 
-# 运行时架构
+# 运行时架构与生命周期
 
-VidHarbor 是部署在可信内网的单用户 Node.js 服务。`src/server.ts` 的 `startServer()` 是唯一运行时组合根；`src/app.ts` 只组装 Express 和路由。业务状态在 SQLite，下载与频道检查通过同一个 `YtDlpTaskManager` 驱动外部 yt-dlp；因此不支持多实例部署：内存中的队列、任务快照、SSE 注册和调度器都没有跨进程协调。
+`src/server.ts` 的 `startServer()` 是进程的组合根：它创建并拥有 SQLite 连接、Cookie 存储、`YtDlpTaskManager`、`DownloadWorker`、`ChannelScheduler`、`RuntimeCoordinator` 与 HTTP server。`src/app.ts` 本身不启动监听器或后台工作；它接收这些已构造的依赖，装配 Express、`/api` 路由和页面路由。该划分使 HTTP 请求、调度触发的频道检查和下载 worker 共用同一数据库、Cookie 服务及 yt-dlp 任务管理器。
+
+此模型是**单个 Node.js 进程内**的运行时模型。SQLite 中的业务记录是可跨重启恢复的事实来源；任务管理器的队列、递增任务 ID、任务快照和 `RuntimeCoordinator` 所登记的 SSE `Response` 则仅存在于该进程内，重启后不会恢复。`activeServer` 还拒绝同一进程中同时启动第二个 `startServer()` 实例。
 
 ```mermaid
 flowchart TD
-  Server["startServer"] --> Cookie["CookieAuthorizationService"]
-  Server --> DB["SQLite database"]
-  Server --> Recovery["recovery sequence"]
-  Server --> Manager["YtDlpTaskManager"]
+  Config["loadConfig"] --> Checks["mount and executable checks"]
+  Checks --> Cookies["CookieAuthorizationService initialize"]
+  Cookies --> SQLite["open SQLite and migrate"]
+  SQLite --> ChannelRecovery["recover channel syncs"]
+  ChannelRecovery --> TempCleanup["clean known temporary task directories"]
+  TempCleanup --> DownloadRecovery["recover downloads and deleting records"]
+  DownloadRecovery --> Manager["YtDlpTaskManager"]
   Manager --> Worker["DownloadWorker"]
   Manager --> Scheduler["ChannelScheduler"]
-  Server --> App["Express app"]
-  App --> API["API routers"]
-  App --> Pages["EJS pages and static assets"]
-  Scheduler --> Manager
-  API --> Worker
-  API --> DB
+  Worker --> Runtime["RuntimeCoordinator"]
+  Scheduler --> Runtime
+  Manager --> App["Express app and API router"]
+  Worker --> App
+  Runtime --> App
+  App --> HTTP["HTTP listening"]
+  SQLite -. "durable records" .-> ChannelRecovery
+  SQLite -. "durable records" .-> DownloadRecovery
+  Manager -. "process-local task snapshots" .-> App
+  Runtime -. "process-local SSE responses" .-> App
 ```
 
-图示为启动后 HTTP、调度和下载共用持久化数据库与 yt-dlp 任务管理器的关系。
+图示为从启动检查、耐久状态恢复到 HTTP 监听的控制流；实线是进程内依赖，虚线区分 SQLite 的耐久记录与重启即消失的运行时快照和 SSE 注册。
 
-## 启动与恢复
+## 配置、前置检查与 HTTP 装配
 
-`startServer()` 依次执行：验证下载挂载可读写可进入、运行 `yt-dlp --version` 与 `ffmpeg -version`；初始化 Cookie 目录；打开 SQLite 并执行迁移；恢复未完成频道同步；清理 `.vidharbor-tmp/<id>`；把 `pending`、`downloading`、`running` 下载变为 `interrupted`；收敛 `deleting` 下载；读取 `settings.download_concurrency`；创建任务管理器/worker；启动一分钟一次的调度器；最后监听 HTTP。
+`loadConfig()` 从 `PORT`、`DATABASE_PATH` 与 `DOWNLOADS_MOUNT_PATH` 读取配置，默认分别为 `3000`、`/data/vidharbor.db` 和 `/downloads`；`PORT` 必须是 1–65535 的十进制安全整数。启动在打开数据库之前确认下载挂载是目录且具备读取、写入和进入权限，并实际执行 `yt-dlp --version`、`ffmpeg -version`。任一检查失败都会使 `startServer()` 拒绝，尚不会监听端口。
 
-恢复细节和状态归属见 [持久化](persistence.md)、[下载工作流](../downloads/workflow.md) 与 [频道工作流](../channels/workflow.md)。临时清理只会删除数据库已知、当时中断的下载 ID 对应的 `.vidharbor-tmp/<id>`；临时根和任务目录均须为真实目录、位于下载根内且任务目录不得是符号链接，任何异常都会阻止启动以避免越界删除。`test/integration/server-lifecycle.test.ts` 验证启动依赖、事件顺序和失败清理；`test/integration/restart-recovery.test.ts` 验证耐久状态的收敛。
+通过检查后，Cookie 存储初始化在数据库文件同级的 `cookies` 目录，而非下载挂载中。随后 `createApiRouter()` 将数据库、下载根、任务管理器、下载队列、运行时协调器和 Cookie 服务显式注入各路由；`createApp()` 对 `/api` 强制 JSON 响应、同源写请求与对应的 JSON 或 cookie 二进制请求体，再挂载 API 错误处理和 EJS 页面路由。HTTP 契约见 [HTTP API](../api/http-contract.md)，容器变量和挂载语义见[安全与配置](../operations/security-and-configuration.md)。
 
-`download_concurrency` 只在此启动阶段由 `loadDownloadConcurrency()` 读取，用于构造不可变并发上限的 `YtDlpTaskManager`。`PUT /api/settings` 虽会持久化新值，但不会重配已经创建的管理器；修改下载并发度后必须重启服务才生效。
+## 启动恢复：先收敛耐久状态，再接受工作
 
-## 故障与关闭
+迁移完成后，启动严格在创建 worker、调度器和 HTTP 监听器**之前**进行恢复，因而外部请求或定时任务不会观察到半恢复的数据库：
 
-`RuntimeCoordinator` 是后台故障汇聚点：worker 的边界失败、调度器未记录的失败，以及 SSE 轮询异常都会拒绝 `RunningServer.failure`。所有进入该路径的错误先使用启动时加载的代理 URL 列表经 `redactStderr()` 脱敏，才形成 failure 消息。`main()` 捕获该 Promise 后设置失败退出码并调用 `stop()`。已被业务记录的频道获取/元数据失败和用户取消不会被当作运行时崩溃。
+1. `recoverInterruptedChannelSyncs()` 将遗留的 initial sync 或 scheduled check 收敛为已失败的可重试/已完成记录。
+2. 服务先读取所有下载记录 ID，并只删除下载根内 `.vidharbor-tmp/<id>` 的同名任务目录；未知 ID 保留。清理会解析真实路径，拒绝临时根逃离下载根、非目录和任务目录符号链接。任何清理失败都会终止启动，避免随后把记录改成已恢复而残留不可信的工作目录。
+3. 对启动时仍为 `pending`、`downloading` 或 `running` 的下载，事务性更新为 `interrupted`，清空瞬态速度/ETA，并写入重启中断原因；终态记录不改变。之后 `recoverDeletingDownloads()` 收敛删除中的下载。
+4. 仅在上述步骤成功后，读取 SQLite `settings.download_concurrency`，创建任务管理器和下载 worker，启动频道调度器，最后开始 HTTP 监听。
 
-关闭顺序刻意先停止调度和任务管理器（取消活动任务），关闭已注册下载 SSE，再停止 HTTP；随后等待调度/任务边界和 worker 空闲，最后关闭数据库。`stop()` 是幂等的。此顺序避免在数据库关闭后仍有后台写入，也避免长连接阻塞 HTTP 关闭。
+这一定序也解释了持久化与内存状态的差异：数据库中的下载、频道检查及设置能在下一次启动被收敛；上一进程的 yt-dlp 队列及其 `/api/yt-dlp/tasks` 快照不可恢复，新管理器从空快照和任务 ID `1` 开始。下载状态的更多含义见[下载工作流](../downloads/workflow.md)，数据库模式和事务边界见[持久化](persistence.md)，频道检查的业务流见[频道工作流](../channels/workflow.md)。
 
-## 分层与边界
+`download_concurrency` 在构造 `YtDlpTaskManager` 时只读取一次，且必须是正安全整数。修改设置会持久化新值，但不会改变已创建管理器的并发上限；必须重启才生效。管理器将 `media_download` 排入受该上限约束的队列，其他 yt-dlp 任务直接异步启动；所有任务快照仅供当前进程查询。
 
-- `src/routes/`：解析 HTTP 参数、调用服务、返回 JSON 或文件流；公共契约见 [HTTP API](../api/http-contract.md)。
-- `src/services/`：业务规则、状态转换和 SQLite 事务；下载与频道分别有 canonical 页面。
-- `src/db/`：连接设置与迁移，拥有模式兼容性规则。
-- `src/yt-dlp.ts`：子进程边界；`src/filesystem.ts` 和 `src/redaction.ts` 分别负责路径安全与敏感文本处理。
-- `src/views/`、`src/public/` 和 `src/i18n.ts`：服务端页面、浏览器行为和语言目录，见 [Web 界面](../web/interface-and-i18n.md)。
+## 后台所有权、故障升级与停止
 
-运行时默认配置来自 `src/config.ts`：端口 `3000`、数据库 `/data/vidharbor.db`、下载挂载 `/downloads`；容器部署语义见 [安全与配置](../operations/security-and-configuration.md)。
+`YtDlpTaskManager` 是 yt-dlp 任务及取消的所有者，`DownloadWorker` 用它执行持久下载队列，`ChannelScheduler` 每 60 秒检查已完成首次同步且到期、未暂停的频道，并避免同一频道检查重叠。调度的频道检查与 HTTP 发起的任务共享同一管理器，因此接受相同的停止与取消边界。调度器等待已启动检查结束；管理器停止时拒绝新任务、取消排队及运行任务并等待其结算。
+
+`RunningServer.failure` 是致命运行时故障的出口。worker 的边界故障、调度 tick 中未被记录为业务失败或取消的异常，以及 HTTP server 的运行期 `error` 都经 `RuntimeCoordinator` 的报告函数使该 Promise 拒绝。启动时从 `proxies` 读取代理 URL，故障消息和任务快照中的失败原因先经脱敏处理；`main()` 记录 `runtime_failed`、设置失败退出码并调用 `stop()`。相对地，已记录的 `CHANNEL_FETCH_FAILED`、`CHANNEL_METADATA_INVALID` 和 yt-dlp 取消不会使调度器升级为进程故障。
+
+`stop()` 是幂等的：重复调用返回同一个 Promise。关闭顺序为：
+
+1. 移除 HTTP 运行期错误监听，同时开始停止调度器和取消任务管理器中的任务；两者并发等待，以便不让调度器的在途检查阻碍任务取消。
+2. 记录调度已停止，结束 `RuntimeCoordinator` 登记的下载 SSE 流，再关闭 HTTP listener。
+3. 等待调度器与任务管理器边界、再等待下载 worker 空闲，最后关闭 SQLite。
+
+因此数据库不会先于可能写入状态的 worker 或任务回调关闭，且 SSE 长连接不会阻塞 HTTP 关闭。若启动中任一步失败，`startServer()` 使用相同的停止资源策略清理已创建对象，并将清理错误与主错误合并为 `AggregateError`；关闭阶段的多个错误同样汇聚后抛出。`SIGTERM`、`SIGINT` 和 `failure` 都走 `stop()` 路径。
+
+## 变更与验证要点
+
+- 要添加后台工作者，应在 `startServer()` 明确创建其依赖、接入故障上报，并在数据库关闭前纳入停止等待；不要让它持有跨关闭边界的未等待写入。
+- 要增加可恢复状态，先定义 SQLite 的恢复收敛规则，再决定对应的内存快照是否故意丢弃；恢复必须继续位于 HTTP 监听之前。
+- `test/integration/server-lifecycle.test.ts` 覆盖依赖检查、生命周期事件顺序、同进程单实例、恢复失败不监听、并发设置重启生效、运行期故障脱敏、SSE 关闭与取消/数据库关闭顺序。`test/integration/restart-recovery.test.ts` 具体验证频道与下载记录的重启收敛、事务回滚以及临时目录的边界安全。
+
+构建和发布入口见[构建与发布](../operations/build-and-release.md)，yt-dlp 与频道调度的运行时细节见[yt-dlp 与调度](../runtime/yt-dlp-and-scheduling.md)。
