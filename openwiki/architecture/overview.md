@@ -1,18 +1,24 @@
 ---
 type: 运行时架构
 title: 运行时架构与生命周期
-description: 说明 VidHarbor 进程如何从配置和启动检查装配 SQLite、HTTP、yt-dlp worker 与频道调度器，并定义恢复、故障上报和有序停止的边界。
+description: 说明 VidHarbor 如何装配 SQLite、HTTP、下载 worker 和调度器，以及启动恢复、音乐子进程、运行期故障与关闭边界。
 tags: [architecture, runtime, lifecycle]
 verified:
   - by: openwiki/0.7.2
-    at: 2026-10-31T15:11:20.586Z
+    at: 2026-12-12T18:21:15.904Z
 sources:
+  - id: openwiki-source-56dfc95c500bbf6763602ebf
+    resource: repo://music/main.go
   - id: openwiki-source-03f3a0ca56d51da4cb46f7fa
     resource: repo://src/app.ts
   - id: openwiki-source-2b68006c6421e01c95988dcc
     resource: repo://src/config.ts
   - id: openwiki-source-1024408ddb785dac3ca76564
     resource: repo://src/download-worker.ts
+  - id: openwiki-source-e4312bf909d6e54fe6594dfa
+    resource: repo://src/music-archive.ts
+  - id: openwiki-source-7449e12ebddc40090d1c1689
+    resource: repo://src/music.ts
   - id: openwiki-source-720ac18d6392808c68f430c4
     resource: repo://src/runtime.ts
   - id: openwiki-source-087e7321e5f048dfb63dee60
@@ -25,14 +31,14 @@ sources:
     resource: repo://test/integration/restart-recovery.test.ts
   - id: openwiki-source-2711fc1b02f8eb7572c265be
     resource: repo://test/integration/server-lifecycle.test.ts
-generated: { by: "openwiki/0.7.2", at: "2026-10-31T15:11:20.586Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-12T18:21:15.904Z" }
 ---
 
 # 运行时架构与生命周期
 
 `src/server.ts` 的 `startServer()` 是进程的组合根：它创建并拥有 SQLite 连接、Cookie 存储、`YtDlpTaskManager`、`DownloadWorker`、`ChannelScheduler`、`RuntimeCoordinator` 与 HTTP server。`src/app.ts` 本身不启动监听器或后台工作；它接收这些已构造的依赖，装配 Express、`/api` 路由和页面路由。该划分使 HTTP 请求、调度触发的频道检查和下载 worker 共用同一数据库、Cookie 服务及 yt-dlp 任务管理器。
 
-此模型是**单个 Node.js 进程内**的运行时模型。SQLite 中的业务记录是可跨重启恢复的事实来源；任务管理器的队列、递增任务 ID、任务快照和 `RuntimeCoordinator` 所登记的 SSE `Response` 则仅存在于该进程内，重启后不会恢复。`activeServer` 还拒绝同一进程中同时启动第二个 `startServer()` 实例。
+主要协调器运行在**单个 Node.js 进程内**；媒体操作另调用外部子进程，包括 yt-dlp、ffmpeg 和音乐辅助程序。SQLite 中的业务记录是可跨重启恢复的事实来源；任务管理器的队列、递增任务 ID、任务快照和 `RuntimeCoordinator` 所登记的 SSE `Response` 则仅存在于该进程内，重启后不会恢复。`activeServer` 还拒绝同一进程中同时启动第二个 `startServer()` 实例。
 
 ```mermaid
 flowchart TD
@@ -61,7 +67,7 @@ flowchart TD
 
 ## 配置、前置检查与 HTTP 装配
 
-`loadConfig()` 从 `PORT`、`DATABASE_PATH` 与 `DOWNLOADS_MOUNT_PATH` 读取配置，默认分别为 `3000`、`/data/vidharbor.db` 和 `/downloads`；`PORT` 必须是 1–65535 的十进制安全整数。启动在打开数据库之前确认下载挂载是目录且具备读取、写入和进入权限，并实际执行 `yt-dlp --version`、`ffmpeg -version`。任一检查失败都会使 `startServer()` 拒绝，尚不会监听端口。
+`loadConfig()` 从 `PORT`、`DATABASE_PATH` 与 `DOWNLOADS_MOUNT_PATH` 读取配置，默认分别为 `3000`、`/data/vidharbor.db` 和 `/downloads`；`PORT` 必须是 1–65535 的十进制安全整数。启动在打开数据库之前确认下载挂载是目录且具备读取、写入和进入权限，并实际执行 `yt-dlp --version`、`ffmpeg -version`。可选的 `MUSIC_MOUNT_PATH` 必须是绝对路径；设置后启动还会验证音乐根可用，且其真实路径不能是 `/`、视频下载根，或与视频下载根互为祖先。任一检查失败都会使 `startServer()` 拒绝，尚不会监听端口；未设置音乐根不阻止普通下载服务启动。
 
 通过检查后，Cookie 存储初始化在数据库文件同级的 `cookies` 目录，而非下载挂载中。随后 `createApiRouter()` 将数据库、下载根、任务管理器、下载队列、运行时协调器和 Cookie 服务显式注入各路由；`createApp()` 对 `/api` 强制 JSON 响应、同源写请求与对应的 JSON 或 cookie 二进制请求体，再挂载 API 错误处理和 EJS 页面路由。HTTP 契约见 [HTTP API](../api/http-contract.md)，容器变量和挂载语义见[安全与配置](../operations/security-and-configuration.md)。
 
@@ -70,13 +76,40 @@ flowchart TD
 迁移完成后，启动严格在创建 worker、调度器和 HTTP 监听器**之前**进行恢复，因而外部请求或定时任务不会观察到半恢复的数据库：
 
 1. `recoverInterruptedChannelSyncs()` 将遗留的 initial sync 或 scheduled check 收敛为已失败的可重试/已完成记录。
-2. 服务先读取所有下载记录 ID，并只删除下载根内 `.vidharbor-tmp/<id>` 的同名任务目录；未知 ID 保留。清理会解析真实路径，拒绝临时根逃离下载根、非目录和任务目录符号链接。任何清理失败都会终止启动，避免随后把记录改成已恢复而残留不可信的工作目录。
+2. 服务按归档布局分别读取普通下载及月度音乐下载的记录 ID，并在已配置的相应挂载内只删除 `.vidharbor-tmp/<id>` 同名任务目录；未知 ID 保留。清理会解析真实路径，拒绝临时根逃离下载根、非目录和任务目录符号链接。任何清理失败都会终止启动，避免随后把记录改成已恢复而残留不可信的工作目录。
 3. 对启动时仍为 `pending`、`downloading` 或 `running` 的下载，事务性更新为 `interrupted`，清空瞬态速度/ETA，并写入重启中断原因；终态记录不改变。之后 `recoverDeletingDownloads()` 收敛删除中的下载。
 4. 仅在上述步骤成功后，读取 SQLite `settings.download_concurrency`，创建任务管理器和下载 worker，启动频道调度器，最后开始 HTTP 监听。
 
 这一定序也解释了持久化与内存状态的差异：数据库中的下载、频道检查及设置能在下一次启动被收敛；上一进程的 yt-dlp 队列及其 `/api/yt-dlp/tasks` 快照不可恢复，新管理器从空快照和任务 ID `1` 开始。下载状态的更多含义见[下载工作流](../downloads/workflow.md)，数据库模式和事务边界见[持久化](persistence.md)，频道检查的业务流见[频道工作流](../channels/workflow.md)。
 
 `download_concurrency` 在构造 `YtDlpTaskManager` 时只读取一次，且必须是正安全整数。修改设置会持久化新值，但不会改变已创建管理器的并发上限；必须重启才生效。管理器将 `media_download` 排入受该上限约束的队列，其他 yt-dlp 任务直接异步启动；所有任务快照仅供当前进程查询。
+
+## 音乐子进程边界
+
+音乐搜索和下载使用 `dist/vidharbor-music`，它是每次执行一个命令的 Go 子进程，并非常驻服务，也不属于启动时检查的两个可执行文件。`searchMusic()` 限定来源为 `kugou` 或 `netease`，验证查询及返回的曲目信息，搜索超时为 20 秒。搜索结果的 selection 由进程内随机密钥签名，绑定原始结果；重启后旧 selection 必须重新搜索。
+
+```mermaid
+sequenceDiagram
+  participant Client as 客户端
+  participant Node as Node 服务
+  participant Manager as 任务管理器与 worker
+  participant Music as 音乐子进程
+  participant FF as ffmpeg
+  Client->>Node: 搜索音乐
+  Node->>Music: search
+  Music-->>Node: 曲目 JSON
+  Node-->>Client: 签名 selection
+  Client->>Node: 提交 selection
+  Node->>Manager: 排队下载
+  Manager->>Music: download 到临时目录
+  Music-->>Manager: source.flac
+  Manager->>FF: 校验时长并复制 FLAC 音频
+  FF-->>Manager: 带标签的 FLAC
+  Manager->>Manager: 校验并归档到月份目录
+```
+图示音乐搜索与下载分别启动子进程，下载则由共享 worker 管理并归档。
+
+下载使用 worker 的任务取消信号，音乐子进程限时 300 秒，后续 ffmpeg 限时 120 秒；取消被转换为任务取消错误。Go 程序先尝试 `hires`、再尝试 `lossless`，要求原生 FLAC 签名；ffmpeg 完整解码核对时长，同时复制而非重新编码音频并写入标签，成功后删除 `source.flac`。worker 验证产物后放入音乐根的月份目录，已有目标不会被覆盖。辅助程序只在下载时按来源读取可选的 `VIDHARBOR_KUGOU_COOKIE_FILE` 或 `VIDHARBOR_NETEASE_COOKIE_FILE`；其网络传输限制到相应提供商并强制 HTTPS，错误输出不泄露上游凭据或签名 URL。
 
 ## 后台所有权、故障升级与停止
 

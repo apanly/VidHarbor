@@ -3,17 +3,9 @@ type: 平台下载集成
 title: 微信视频号解析与下载
 description: 说明微信视频号如何以严格的分享链接和元宝 Cookie 解析短时效媒体地址，再安全交给标准下载 worker。涵盖代理、取消、重试、Cookie 隔离及文件命名约束。
 tags: [downloads, weixin, yuanbao, resolution]
-openwiki:
-  roles: [integration, workflow]
-  change_kinds: [platform-integration, cancellation, security]
-  source_paths: [src/weixin.ts, src/services/download.ts, src/download-worker.ts]
-  symbols: [parseWeixinShareUrl, resolveWeixinVideo, createDirectDownload, DownloadWorker]
-  test_paths: [test/unit/weixin.test.ts, test/integration/download-service.test.ts, test/integration/download-worker.test.ts]
-  invariants: [视频号下载必须提供已配置的元宝 Cookie，且媒体文件名使用分享短 ID。]
-  validation_commands: [npm test -- --run test/unit/weixin.test.ts test/integration/download-worker.test.ts]
 verified:
   - by: openwiki/0.7.2
-    at: 2026-10-31T15:11:20.586Z
+    at: 2026-12-12T18:21:15.904Z
 sources:
   - id: openwiki-source-1024408ddb785dac3ca76564
     resource: repo://src/download-worker.ts
@@ -29,7 +21,7 @@ sources:
     resource: repo://test/integration/download-worker.test.ts
   - id: openwiki-source-57e81e0dbeec90afec032751
     resource: repo://test/unit/weixin.test.ts
-generated: { by: "openwiki/0.7.2", at: "2026-10-31T15:11:20.586Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-12T18:21:15.904Z" }
 ---
 
 # 微信视频号解析与下载
@@ -63,6 +55,7 @@ sequenceDiagram
   Yuanbao-->>Resolver: playable URL
   Resolver->>Feed: POST token and eid
   Feed-->>Resolver: title, author, HTTPS media URL
+  Resolver-->>Service: resolved metadata
   Service-->>Client: preview or pending download
   Worker->>Resolver: resolve stored share URL again
   Resolver-->>Worker: current media URL
@@ -88,7 +81,7 @@ sequenceDiagram
 
 `DownloadWorker` 把状态从 `pending` 转为 `running` 后，在调用 `downloadMedia()` 前进行微信解析，并将返回的 `videoUrl` 作为 yt-dlp 输入。除 Cookie 外，选定代理仍传给 yt-dlp。视频号任务跳过缩略图下载；普通任务才尝试缩略图。
 
-通用 CDN URL 的 yt-dlp `%(id)s` 可能包含签名查询信息并超过文件名限制。因此视频号输出模板固定为 `<platformVideoId>.%(ext)s`，即分享 URL 中的短 ID；下载完成后依照通用 worker 的目录校验、移动/归档、取消检查和数据库完成状态处理。解析或下载错误也沿用 worker 的错误脱敏路径，避免把代理凭据写入失败原因。
+通用 CDN URL 的 yt-dlp `%(id)s` 可能包含签名查询信息并超过文件名限制。因此视频号输出模板固定为 `<platformVideoId>.%(ext)s`，即分享 URL 中的短 ID。worker 校验临时产物和目标目录后，将文件硬链接到下载 ID 对应的归档目录，清除临时目录，再写入 `completed`；完成前失败或取消时会尝试回滚已归档文件并清理临时目录。解析或下载错误也沿用 worker 的错误脱敏路径，避免把代理凭据写入失败原因。已完成下载的删除复用通用服务：先验证归档可访问并取得 `deleting` 状态，再删除文件和记录；失败、取消或中断的记录可直接删除。详情见[下载工作流](workflow.md)与[持久化](../architecture/persistence.md)。
 
 ## 修改与验证重点
 

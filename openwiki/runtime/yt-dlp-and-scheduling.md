@@ -5,7 +5,7 @@ description: 说明 yt-dlp 子进程包装、任务准入与下载并发、取�
 tags: [yt-dlp, scheduler, task-management, channel]
 verified:
   - by: openwiki/0.7.2
-    at: 2026-10-31T15:11:20.586Z
+    at: 2026-12-12T18:21:15.904Z
 sources:
   - id: openwiki-source-1024408ddb785dac3ca76564
     resource: repo://src/download-worker.ts
@@ -19,9 +19,11 @@ sources:
     resource: repo://src/yt-dlp-task-manager.ts
   - id: openwiki-source-620a4f827375bcdb314ea158
     resource: repo://src/yt-dlp.ts
+  - id: openwiki-source-2711fc1b02f8eb7572c265be
+    resource: repo://test/integration/server-lifecycle.test.ts
   - id: openwiki-source-d5ed71e0565160100f3f2637
     resource: repo://test/integration/yt-dlp-tasks-api.test.ts
-generated: { by: "openwiki/0.7.2", at: "2026-10-31T15:11:20.586Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-12T18:21:15.904Z" }
 ---
 
 # yt-dlp 任务管理与频道调度
@@ -58,7 +60,26 @@ stateDiagram-v2
 
 取消排队任务会将其从下载队列移除并直接转为 `canceled`；取消运行任务会触发其 `AbortController`，并等待执行函数实际收敛。取消幂等地等待同一任务；若取消等待期间任务实际以非取消错误失败，调用者会收到该错误。`stop()` 阻止后续提交、取消全部活动任务并等待收敛，取消等待出现异常时以 `AggregateError` 报告。
 
-下载 worker 将每个下载记录映射到一个 `media_download` 任务，因此下载取消会委托给任务管理器。worker 将尚未开始而被取消的数据库下载标为 `canceled`；它还把进程重启时处于 `pending`、`downloading` 或 `running` 的记录恢复为 `interrupted`，并清理对应临时目录。关闭服务器时，调度器停止接收新 tick，任务管理器取消工作，随后等待 worker 空闲，再关闭数据库。
+下载 worker 将每个下载记录映射到一个 `media_download` 任务，因此下载取消会委托给任务管理器。worker 将尚未开始而被取消的数据库下载标为 `canceled`；已经开始的任务自行持久化完成、失败或取消状态。持久化、清理或回滚等边界故障会使 worker 进入失败状态、拒绝后续入队并取消其他已跟踪任务；服务器订阅其 `failure` 并上报运行时故障。
+
+启动恢复由服务器协调，而不是由 worker 构造函数执行：迁移及频道同步恢复后，服务器按归档布局分别在下载和音乐挂载点清理**所有已知下载 ID** 的临时目录，不仅是未完成记录；未知 ID 的目录不在清理范围内。清理检查真实路径并拒绝符号链接逃逸，失败时启动中止，不对外监听。随后事务性地把原先处于 `pending`、`downloading` 或 `running` 的下载标记为 `interrupted`，再恢复正在删除的下载；恢复失败同样阻止启动。之后才创建管理器和 worker、启动调度器并监听 HTTP，不会自动重新入队中断的下载。
+
+```mermaid
+flowchart TD
+    M["迁移数据库并恢复频道同步"] --> C["清理已知下载的临时目录"]
+    C --> R["恢复中断下载与删除操作"]
+    R --> W["创建任务管理器与下载 worker"]
+    W --> S["启动频道调度器"]
+    S --> H["启动 HTTP 监听"]
+    H --> Q["停机时同时发起调度器和管理器停止"]
+    Q --> I["关闭事件流和 HTTP"]
+    I --> A["等待停止操作与 worker 空闲"]
+    A --> D["关闭数据库"]
+```
+
+上图展示正常启动和停机的协调顺序；恢复中的任一错误会进入启动失败清理路径。
+
+停机时 `scheduler.stop()` 与 `taskManager.stop()` 先并行发起，而不是等待调度器完成后才取消任务；随后关闭下载事件流和 HTTP，等待两者及 worker 收敛，再关闭数据库。`stop()` 的调用可复用同一个 promise；停机错误会聚合报告。启动失败也会停止已创建的组件、等待 worker 并关闭数据库。
 
 ## yt-dlp 子进程包装
 
@@ -84,7 +105,7 @@ flowchart TD
     T["tick obtains one start time"] --> L["load initially synchronized channels"]
     L --> R{"channel already running"}
     R -- "yes" --> Skip["skip channel"]
-    R -- "no" --> P{"paused and interval valid"}
+    R -- "no" --> P{"not paused and interval valid"}
     P -- "no" --> Skip
     P -- "yes" --> D{"due at tick time"}
     D -- "no" --> Skip
@@ -104,6 +125,7 @@ flowchart TD
 
 ## 测试与变更要点
 
+- `test/integration/server-lifecycle.test.ts` 验证启动恢复与组件顺序、清理所有已知下载目录、拒绝越界临时目录及恢复失败时不监听。
 - `test/unit/yt-dlp-task-manager.test.ts` 验证下载 FIFO/并发、非下载任务不占下载槽、状态转换、取消、停止和失败原因脱敏。
 - `test/integration/yt-dlp-tasks-api.test.ts` 验证快照 API 的固定字段、全部任务类型/状态、敏感信息与业务结果不泄露，以及 API 是只读的。
 - `test/integration/yt-dlp.test.ts` 覆盖进程参数、JSON 与进度解析、超时/中止和 stderr 处理。

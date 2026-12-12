@@ -5,7 +5,7 @@ description: 说明 VidHarbor 的 EJS 页面路由、浏览器模块和静态资
 tags: [web, i18n, ejs, frontend]
 verified:
   - by: openwiki/0.7.2
-    at: 2026-10-31T15:11:20.586Z
+    at: 2026-12-12T18:21:15.904Z
 sources:
   - id: openwiki-source-bb1ebe868e35e9e500714501
     resource: repo://Dockerfile
@@ -15,23 +15,33 @@ sources:
     resource: repo://src/app.ts
   - id: openwiki-source-feb1402fe795d4a4f9ce2d7d
     resource: repo://src/i18n.ts
+  - id: openwiki-source-e6b236745da5d351a67e24bd
+    resource: repo://src/public/downloads.js
   - id: openwiki-source-01a399c76a386be28c53a493
     resource: repo://src/public/i18n.js
+  - id: openwiki-source-766b98cdaebeb9765b6223d3
+    resource: repo://src/public/settings.js
   - id: openwiki-source-8b6c9984d6749b9a8287eeb5
     resource: repo://src/public/shell.js
   - id: openwiki-source-922cdec7f67c4a5ba5000ecc
     resource: repo://src/routes/pages.ts
+  - id: openwiki-source-ac8d78708fbfe0044e8179d3
+    resource: repo://src/services/proxy.ts
   - id: openwiki-source-74cc5aebf1dbb3273c727eb4
     resource: repo://src/views/download-preview.ejs
+  - id: openwiki-source-42a451f9f52ffa8425e27d98
+    resource: repo://src/views/downloads.ejs
   - id: openwiki-source-3788c3bf3eced60f9dbff7cd
     resource: repo://src/views/partials/header.ejs
   - id: openwiki-source-1ef93e078ef0457a230b36eb
     resource: repo://src/views/partials/language-switcher.ejs
+  - id: openwiki-source-d5aa9221eac3eb0554a63e87
+    resource: repo://src/views/settings.ejs
   - id: openwiki-source-9184f3403476a8a63aeb88a9
     resource: repo://test/integration/pages.test.ts
   - id: openwiki-source-7f11b32d8dc3857c0e071e2b
     resource: repo://test/unit/i18n.test.ts
-generated: { by: "openwiki/0.7.2", at: "2026-10-31T15:11:20.586Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-12T18:21:15.904Z" }
 ---
 
 # 服务端渲染的 Web 界面与国际化
@@ -65,13 +75,27 @@ sequenceDiagram
 
 大部分页面通过 `partials/header.ejs` 取得统一壳层：它写入 `<html lang>`、标题、图标、`/public/main.css`，并以内嵌的 `application/json` 元素 `#vidharbor-i18n` 提供客户端目录。页模板使用 `<%= t(...) %>` 生成初始文案，再加载各自的 ES module，例如总览加载 `dashboard.js` 和 `yt-dlp-tasks.js`，下载页加载 `downloads.js`。`src/public/` 还包含跨页的 `i18n.js`、`pagination.js`、`time.js` 与 `shell.js`；`shell.js` 管理移动侧栏和语言切换。下载预览不包含通用壳层，因而也没有侧栏语言切换器。
 
-构建时，`npm run build` 将 TypeScript 输出、`src/views/`、`src/public/*` 和 Bootstrap bundle 放入 `dist`；Sass 从 `src/styles/main.scss` 编译为 `dist/public/main.css`。因此新增静态模块或图标时应置于 `src/public/`，新增页面样式应经 Sass 入口产出，而不是依赖开发目录在生产运行时可用。
+构建时，`npm run build` 先运行 `build:web`，再以 Go 构建 `dist/vidharbor-music`；前者清空 `dist`，将 TypeScript 输出、SQL migrations、`src/views/`、`src/public/*` 和 Bootstrap bundle 放入 `dist`，并将 `src/styles/main.scss` 编译为 `dist/public/main.css`。因此新增静态模块或图标时应置于 `src/public/`，新增页面样式应经 Sass 入口产出。Docker 则在独立 Go 阶段按目标架构构建音乐程序，Web 阶段只执行 `build:web`，运行镜像再合并两者；详见[构建与发布](../operations/build-and-release.md)。
 
 ### API 边界与安全语义
 
 浏览器模块以 `fetch` 调用同源 `/api` 端点，处理其 JSON 数据和结构化错误；客户端 `formatApiError()` 仅为固定、已知错误 `code` 找到翻译键，并可附加 API 的 `message`。不要把服务端枚举或第三方字段翻译后再提交回 API：模块可以本地化下载状态、任务类型和数字/文件大小的格式，却应保留数据的原始值。有关端点、方法、schema 和错误响应，参见 [HTTP 契约](../api/http-contract.md)；频道与下载操作的业务后果分别参见[频道工作流](../channels/workflow.md)和[下载工作流](../downloads/workflow.md)。
 
 `/api` 在页面路由之前安装，并要求同源请求；对 `POST`、`PUT`、`PATCH` 默认要求 `application/json`，Cookie 上传端点例外地要求 `application/octet-stream`。因此前端变更必须符合 API 的请求媒体类型和 schema，不能以 EJS 表单字段或显示文案替代该契约。
+
+## 下载与音乐交互
+
+下载页默认显示已完成任务，并按进行中、已完成、失败分组展示计数。浏览器加载代理和目录候选项后请求分页列表；搜索输入延迟 250 毫秒，切换分页或筛选后重新建立带相同查询条件的 `EventSource`。事件更新复用卡片，连接出错时关闭；操作成功后重新拉取列表。已完成音乐归档不显示移动按钮，音乐平台显示本地化提供商名和 FLAC 标记。
+
+直接下载表单将网络选择转换为 `auto`、`null`（直连）或数字代理 ID。先调用 `/api/downloads/direct/preview`；浏览器以完整 payload 的序列化值关联预览，字段变化即禁用提交，过期响应也不会启用提交。预览可填入建议目录，提交时仍要求 payload 与最近有效预览一致。匹配微信视频 URL 时前端重置并禁用高级媒体选项；实际校验仍属于 API。
+
+音乐模态框提供 `kugou` 和 `netease`，搜索时去除查询前后空格，以 `POST /api/downloads/music/search` 发送 `{ source, query }`。结果用文本节点显示歌曲、歌手、专辑和时长；保存时原样提交所选结果的 `selection` 到 `POST /api/downloads/music`，成功后关闭模态框、清除列表搜索并切到进行中。搜索和保存期间禁用模态框控件，失败在模态框中显示错误；输入改变会清空旧结果。音乐下载的服务端处理参见[下载工作流](../downloads/workflow.md)。
+
+## 设置和代理规则
+
+设置页并行加载 `/api/settings`、`/api/proxies` 和 `/api/proxies/rules`。下载根目录只读，保存全局检查间隔及下载并发数后刷新页面。代理模态框支持 `http`、`https`、`socks5`，创建用 `POST`、编辑用 `PATCH`；列表只显示服务端返回的掩码密码，编辑时不回填密码。**编辑时空密码会作为 `null` 提交，而不是自动保留旧密码**；服务端以提交的完整代理配置重建代理 URL。删除代理需确认，失败显示在列表中。
+
+规则模态框将每行域名去空白并过滤空行，提交域名数组及数字代理 ID，选择直连则提交 `null`；新增、修改和删除成功后刷新页面，失败保留模态框并显示错误。规则匹配和持久化由服务端负责，而非页面的显示顺序决定。
 
 ## 语言选择与翻译目录
 

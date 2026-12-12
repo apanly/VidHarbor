@@ -3,9 +3,6 @@ type: HTTP 应用与 API 契约
 title: HTTP 应用与 API 契约
 description: 说明 Web 页面和 `/api` 的路由装配、请求防护与统一错误语义，并覆盖分页、任务快照、下载 SSE 及安全文件传输。
 tags: [api, http, express, security]
-verified:
-  - by: openwiki/0.7.2
-    at: 2026-10-31T15:11:20.586Z
 sources:
   - id: openwiki-source-03f3a0ca56d51da4cb46f7fa
     resource: repo://src/app.ts
@@ -17,17 +14,28 @@ sources:
     resource: repo://src/http/pagination.ts
   - id: openwiki-source-e9a7718a47393eae527e362a
     resource: repo://src/http/same-origin.ts
+  - id: openwiki-source-7449e12ebddc40090d1c1689
+    resource: repo://src/music.ts
   - id: openwiki-source-32b2208fe556da72eddf6ac3
     resource: repo://src/routes/authorizations.ts
   - id: openwiki-source-d9ad80634aab76b9d943a5d1
     resource: repo://src/routes/downloads.ts
+  - id: openwiki-source-3ddf8184f6dff054c0a5aa9b
+    resource: repo://src/routes/proxies.ts
   - id: openwiki-source-09944cc7a9118eeb3bfad47f
     resource: repo://src/routes/yt-dlp-tasks.ts
+  - id: openwiki-source-71e51fdd587e66e3fc3f092c
+    resource: repo://src/services/download.ts
+  - id: openwiki-source-e3aedda8c3b8516f982b8dfb
+    resource: repo://src/services/proxy-rules.ts
   - id: openwiki-source-3b39333881bf98480227668e
     resource: repo://src/yt-dlp-task-manager.ts
   - id: openwiki-source-64c8192171b66a28226ed5ab
     resource: repo://test/integration/http-contract.test.ts
-generated: { by: "openwiki/0.7.2", at: "2026-10-31T15:11:20.586Z" }
+generated: { by: "openwiki/0.7.2", at: "2026-12-12T18:21:15.904Z" }
+verified:
+  - by: openwiki/0.7.2
+    at: 2026-12-12T18:21:15.904Z
 ---
 
 # HTTP 应用与 API 契约
@@ -67,7 +75,7 @@ API router 的资源归属如下。表格刻意描述表面与所有权，而非
 
 | 前缀 | 表面 | 路由与服务责任 |
 | --- | --- | --- |
-| `/api/settings`、`/api/proxies` | 设置读写、下载根配置、代理 CRUD | `settings` 和 `proxy` 服务处理配置、持久化与引用约束。 |
+| `/api/settings`、`/api/proxies` | 设置读写、下载根配置、代理及路由规则 CRUD | `settings` 和 `proxy` 服务处理配置、持久化与引用约束。 |
 | `/api/authorizations/cookies` | 已配置 Cookie 授权列表、创建/替换、删除 | `CookieAuthorizationService` 消费二进制请求流；删除前路由检查是否仍被频道引用。 |
 | `/api/channels` | 频道 CRUD、首次同步、检查、暂停/恢复、更新、视频与检查记录分页 | 路由在选中 YouTube/Bilibili Cookie 授权时确认其已配置，并将异步同步/检查交给频道服务和任务管理器。 |
 | `/api/notifications` | 通知分页及单条、批量、全部标为已读 | 通知服务拥有读取状态。 |
@@ -101,10 +109,24 @@ API router 的资源归属如下。表格刻意描述表面与所有权，而非
 
 `GET /api/downloads/:id/media`、`/file`、`/thumbnail` 由下载服务在每次读取前重新验证文件安全性。它们接受单一 `Range: bytes=start-end`、开放末端范围和后缀范围，并也按 GET handler 支持 HEAD：有效 Range 返回 `206` 与 `Content-Range`，无效范围返回 `416` 及 `Content-Range: bytes */size`；响应给出 `Accept-Ranges` 和正确的长度。`file` 使用 attachment，media 与 thumbnail 内联。文件流错误在响应已开始后销毁连接，否则转换为 `DOWNLOAD_FILE_UNAVAILABLE`；客户端过早断开时关闭可读流，避免句柄泄露。
 
+列表按 `created_at DESC, id DESC` 排序，返回 `{ items, pagination, statusCounts }`；`statusCounts` 是全库各状态计数，不受 `tab` 或 `q` 筛选影响。月度音乐归档且已有输出路径的快照另含 `musicArchive`。详情为 `GET /api/downloads/:id`，目录列表为 `GET /api/downloads/folders`。频道批量创建 `POST /api/downloads/channel` 必须恰含 `videoIds` 数组、`proxyId`（`"channel"`、null 或正整数）和 `targetSubdirectory`（字符串或 null），返回 `202 { downloads }`。直连预览 `POST /api/downloads/direct/preview` 返回 `{ preview }`，创建 `POST /api/downloads/direct` 返回 `202 { download }`。取消和重试分别为 `POST /api/downloads/:id/cancel` 与 `/retry`，均要求 `{}`，分别返回 204 和 202；移动 `POST /api/downloads/:id/move` 只接受 `{ targetSubdirectory }` 并返回 204，删除 `DELETE /api/downloads/:id` 返回 204。领域状态与路径约束仍由服务层判断。
+
 下载 API 的具体创建输入、路径限制、移动冲突与状态迁移属于[下载工作流](../downloads/workflow.md)；微信视频号的授权前提见[微信视频号直连下载](../downloads/weixin.md)。
+
+## 音乐搜索与选择
+
+`POST /api/downloads/music/search` 的 JSON 必须恰含 `source` 和 `query`：来源为 `kugou` 或 `netease`，查询去除首尾空白后不得为空，原始长度最多 120，不能含 NUL。服务以修剪后的查询调用 `dist/vidharbor-music` 搜索，超时 20 秒；进程失败、JSON 无效或结果不符合曲目结构时返回 `422 MUSIC_SEARCH_FAILED`。成功返回 `{ items }`，每项包括 source、id、name、artist、album、duration 和 `selection`。
+
+`POST /api/downloads/music` 只接受 `{ selection }`，验证服务端搜索结果的 HMAC 签名后按该确切曲目创建任务，返回 `202 { download }`。不能通过修改曲目字段或 token 来选择其他歌曲；签名密钥在进程启动时随机生成，重启后旧 selection 失效，客户端须重新搜索。音乐任务使用直连；未配置音乐挂载时放在下载根的 `Music`，配置后使用月度归档。下载与归档的生命周期见[下载工作流](../downloads/workflow.md)。
+
+## 代理路由规则
+
+`GET /api/proxies/rules` 返回 `{ items }`；`POST` 创建规则返回 201 和规则对象，`PATCH /api/proxies/rules/:id` 用完整对象替换并返回规则对象，`DELETE` 返回 204。输入必须恰含非空 `domains` 数组与 `proxyId`（null 表示直连，或现有代理的正整数 ID）。域名转为小写，只接受 DNS 名称，不接受 URL、通配符或 IP；同一规则内或不同规则间的重复域名返回 `409 PROXY_DOMAIN_EXISTS`，不存在的代理或规则返回相应 404。
+
+直连视频的预览和创建均在 `proxyId: "auto"` 时按 URL 主机名匹配规则：精确主机或以点分隔的子域名匹配，最长域名优先；无匹配或匹配到 null 均直连。显式代理选择不走自动规则。自动预览附带解析出的 `proxyName`，创建时重新探测和匹配，因此规则变动可能影响随后创建的任务；规则并非所有网络请求的全局代理策略。
 
 ## 变更与验证重点
 
 扩展端点时，应在 `createApiRouter()` 装配 router，保持 `/api` 中间件顺序，并以 `BusinessError` 表达预期业务失败；不要让服务异常直接成为 HTTP 文本。若增加非 JSON 写上传，必须精确收窄 `requireJsonBody` 的路径例外，以免意外绕过 JSON 守卫。同样，新增文件响应应复用服务侧安全打开与流关闭模式，而非把持久化路径直接交给 Express。
 
-聚焦集成测试包括：`test/integration/http-contract.test.ts` 验证 JSON/二进制媒体类型、Origin 拒绝、解析错误和无秘密的未知错误；`test/integration/download-api.test.ts` 覆盖下载创建、SSE、Range、HEAD 和文件安全场景；`test/integration/yt-dlp-tasks-api.test.ts` 覆盖任务快照。这些测试使用真实 Express 服务器，因此可捕捉中间件顺序和连接语义的回归。
+聚焦集成测试包括：`test/integration/http-contract.test.ts` 验证 JSON/二进制媒体类型、Origin 拒绝、解析错误和无秘密的未知错误；`test/integration/download-api.test.ts` 覆盖下载创建、SSE、Range、HEAD 和文件安全场景；`test/integration/yt-dlp-tasks-api.test.ts` 覆盖任务快照；`test/integration/settings-proxy-api.test.ts` 覆盖路由规则，`test/integration/music.test.ts` 覆盖音乐输入与队列归档。这些测试使用真实 Express 服务器，因此可捕捉中间件顺序和连接语义的回归。

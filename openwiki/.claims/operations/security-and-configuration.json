@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fd730fc3ec6e3daa1972f72a0580bba948da70a362ab9309f02ed36e7d961722",
+  "pageVersion": "sha256:8ab1e76261a50d8a6ab8d5d71a0fab0e8647f4804020bcf57ebd06e575ca3c79",
   "claims": [
     {
       "id": "claim_b02bdeca5c124fc08d8c072fdfc61209",
@@ -31,8 +31,8 @@
       "statement": "配置从 PORT、DATABASE_PATH 与 DOWNLOADS_MOUNT_PATH 读取，默认分别为 3000、`/data/vidharbor.db`、`/downloads`；PORT 必须是 1–65535 的整数。",
       "evidence": [
         {
-          "resource": "repo://src/config.ts#L1-L36",
-          "version": "repo-lines-v1:sha256:0ad7742e1126ed98cee3ef8534f3c7218525a26b19af1ad5404bacee4a596411:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwODQ5NTgxMzVkNWM3YWU3NDczYTFiYTg4ZWMxMjM5YzI3MDljMGVhYTdiMDYyOWQ2MTkyY2YyYWUzNmJiODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyYTJjYjI1YTEyMmI0NDIyMWE2MjM0ZWM2NjBhN2I1ZmI3ZjliZGU3YjNiOWUyYjNjNTU5YTBkOTZmYWM3MzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+          "resource": "repo://src/config.ts",
+          "version": "repo-file-v1:sha256:c7bbde30abec9badac96c0257398c4c675940f851e59a8ee194cd20a39b410ba"
         }
       ]
     },
@@ -41,52 +41,32 @@
       "statement": "服务器启动先验证下载挂载的目录及读写进入权限和 yt-dlp、ffmpeg 可执行性，再以数据库父目录下的 `cookies` 初始化 Cookie 存储、迁移数据库、恢复下载、启动 worker 和调度器，最后监听 HTTP。",
       "evidence": [
         {
-          "resource": "repo://src/server.ts#L120-L151",
-          "version": "repo-lines-v1:sha256:4aafe04488f2604b5f209ae103773efb71a408b4577beab4263666157d48b433:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmZTM4NTA0ZTI5YjBmY2YzM2FjYTZkZDdkNmUxOWM3NTQwZTE0MjM2NWExZDE1ZGM4ZTJlMDg5ZGYwZWQwNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkMGYyZDNhM2FhZGEyNzU4NjQ1NzhkMGE0MzkxNTYzOGQ1NDNmZWNhMmM5NDg1OGRiOTQxMjExZTg2Y2VmMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ4ZDc0NTJmZmIzNWJjMzUwMmZhZWMyM2E3YzRkNjVhNDc1YzAxMzhhMmU2NjBiZmU4NGRhYmUyZjgwYzI2OTYifQ"
-        },
-        {
-          "resource": "repo://src/server.ts#L178-L269",
-          "version": "repo-lines-v1:sha256:57823b0c6f2b26b5ab678be38f82dfd265870c2edf19f5cb5fd87f82e75bce03:eyJzZWxlY3RlZExpbmVDb3VudCI6OTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2NTk1ZjRlZTVmZjYzZDUwOTUwNDE5ZGMzNDQxNDUxMzg1MWRjOTczNmZkMTdhNGY3YmZhOTMwYjI2MWI2ZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0YjA1YmNmZDJkMTBjZjk5MjU2MmZiMGE0NDAyZGZiYmNhYTNlMjQ5Y2NkOTFlYzI2ZGI2NjI0ZTNiOGU5MGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY3MWM5YWRkNTMyOTU0ZDNmYTFlNmY2Mjk4MTc1YTRhMGEzMTBkYmEwNDEwN2UyNzhkOWEzMTc5NzNlMDM3NTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU5MjYwYmYwM2YxMGY5M2JhODgyMGMxYzJkZDIzMzg3OTc5OGRkZDA1OTM0YzNlZjIyZDAyOGRlOTYzM2I2NzkifQ"
+          "resource": "repo://src/server.ts",
+          "version": "repo-file-v1:sha256:daf8bd7ab896dd3ef3e93191061168f8e2e18169f90474ae6a8f1bbb5fa2b378"
         }
       ]
     },
     {
       "id": "claim_563a2f6d0a0940f9a9c65beae78b27ac",
-      "statement": "代理服务只接受 http、https、socks5 以及成对出现的用户名/密码；完整含凭据 URL 写入 SQLite，而 API 响应只返回用户名和遮罩密码，且被频道引用的代理不能删除。",
+      "statement": "代理服务只接受 http、https、socks5 以及成对出现的用户名和密码；完整含凭据 URL 写入 SQLite，API 返回用户名和遮罩密码，被频道或代理规则引用的代理不能删除。",
       "evidence": [
         {
-          "resource": "repo://src/services/proxy.ts#L106-L186",
-          "version": "repo-lines-v1:sha256:dc2108f7b2a0e81d5a356122c69c742d18722c5d5b20084c10436483478ca3dd:eyJzZWxlY3RlZExpbmVDb3VudCI6ODEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2YTAzN2RiNWYzMTFlMjExYWE1MGNiMzhjOGFiOGYwMDcwMjFkMjQzNWFlNWRjOTVjODBjNTQ1OWRkYzUwZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkOWUxMjU0NjQyNTU3NmQzZGVhZThjOWI5ZGJmMTI4ZDVkNmRkYWY1ZDdmZTg1NzkzNDkyN2RlZmZhM2I5ZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiYTllYzVjODJhZWMwZWI2Yjc4ZTVlZGFjZWNjZTIzMmI1NzA4NmMwNmUzMjY0Y2IyZDk1ZjQyYmYyYWQ0MjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmN2M2MWIzYzdhYTg2Y2JiMGIyYzlmNjIwMjc0MjBmMDU5MTQyOTgwN2E0NDM0NTU3NjhiN2IzYjI2MzFhZTQifQ"
-        },
-        {
-          "resource": "repo://src/services/proxy.ts#L245-L271",
-          "version": "repo-lines-v1:sha256:275186eed1bf24708e881264b44b96fd403f9e7b8e0599a0e02033092f77f6a5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjMTFmNjg3M2UzMjkzMGVjMDM4NDU1YmY4MTI2NTFiM2Y5OTU0MTNiODE2MmNkYTBiNGNlNzI2ZmQzOWQyY2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
-        },
-        {
-          "resource": "repo://src/services/proxy.ts#L28-L103",
-          "version": "repo-lines-v1:sha256:5f4fff2d3107dcf0526353cae002cb5bb5ca0e6d6bcb06b31b03078ecc2a71f2:eyJzZWxlY3RlZExpbmVDb3VudCI6NzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjZDYyMGU2MGMyYmRhNjk0YzFhMzNkNjRkZWUwYWZmMzAwMjUxNjc5NDc5NTJkM2U0NzgxMDFjZTdkNmM5NjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxM2ZiYTU1Y2E5MmE3ZWI2YmJhNGViOGIyMTUwYmQ5NWY0ODBkNGMwYjVlMTNiYzFkZmFkMGUyMDBhYzQwOWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmNjU0YWUxNmQwYWI0MTgwZWEyNTdmMjBjNjJiM2FhNTdkOTJhNjRmMDRkZjE5Mzk5MTJiMDgxMDE3YzFhMWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0NmUxNDA0YzFiMzdjMzhlNDExMTdjMTUyMjVhODQ1NWVmY2RjNzRkMzgwODBkMTc2ZDkyODZiZjdjMDEwYWEifQ"
+          "resource": "repo://src/services/proxy.ts",
+          "version": "repo-file-v1:sha256:00c0d050465c68c1a8571cf51a5962a3f47ce45d29ad6d80c3b386b65176dc2f"
         }
       ]
     },
     {
       "id": "claim_9b538bf26a58474c8d7bd6eaea86bc0b",
-      "statement": "运行时会将数据库中已知代理 URL 用于 stderr 和失败信息脱敏：替换完整 URL 和 userinfo，stderr 限制为 4 KiB，汇总失败原因限制为 1 KiB。",
+      "statement": "服务器启动时从数据库取得代理 URL 快照用于 worker stderr 和恢复及运行失败信息脱敏，替换已知完整 URL 和 userinfo；stderr 限制为 4 KiB，汇总失败原因限制为 1 KiB，启动后新增或修改的代理不在快照中。",
       "evidence": [
         {
-          "resource": "repo://src/redaction.ts#L1-L55",
-          "version": "repo-lines-v1:sha256:fea9f0c7d9b37f400b5437ddc5a30f750fdabdc3f9714a0eabe7dbbd54ed46a4:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiMjBhOTcwMWE0OTk0MGIxNzNlN2U2MWU1NTg0YTlmOGNlZWE2ZWE5YjNkNjM3YzFhY2UxZjk1YTQ5ZjljMzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJkY2JlOGJmMWQzNzc1NjgzNTNlZjAwMTY0ODY5NjJkMTU5M2Y1NmNkYTQ2NGJiNjc0YWMwMDRmZmU0MDc0NGUifQ"
+          "resource": "repo://src/redaction.ts",
+          "version": "repo-file-v1:sha256:496a14571942c175908ed68d4ffc018a97d41ea81ac8a79c9442dfbb1aaf2de8"
         },
         {
-          "resource": "repo://src/redaction.ts#L64-L85",
-          "version": "repo-lines-v1:sha256:eedc2067624f835233506e5054a6b22790709cc9f904659768705cd8d244581e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzMzdhMzY1MjlhYzQ3MGFjYjhlODIwOTQ4OWE5ZTNmMmMyMjBkMWExZjdjNTcxMzFjMWZkMmY1ZjRjN2EwYjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5NGZjMGMxNzNkMWVjM2ZjNTAxZDdkZmE5Mjg1NTAxYzUyN2NmYjQ3MTI1ODNkYTNjYzM2MTgwNTY2YjRiZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
-        },
-        {
-          "resource": "repo://src/server.ts#L188-L230",
-          "version": "repo-lines-v1:sha256:3e405f8153bddbf193386e2b91b87074563aa32289be41d745da993376ea93c9:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViMTg4MmUyNDljZWZiNGVjMDY0OTZjNTI5YWFlZDk2MmZkZWMzMzYzY2NmYTczMWZhM2IwN2ZmNDc0ZDMyYzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0ZTQyMDhjZDZmZmI4YzRhMzU0N2IyZjU0YWRhMTk5NzhjM2YzNjVlNzhmOTUwMmVmNTE0NWNkZDJhYTg1NDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg1MTI5MzFiZTM5NDJlMGFiNzAyNTA0YWYwMzVlYjc2MWY1ZjQ3NjhhMDc0M2UwNzg1MmU3YTc4ODBlZTMyNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFjNjE3MWU4YmRjNGYxNDMxNzZhYzUxMTM2M2JlNTEzNmUxNjkxMDI1NDllODY0MDlmNmRkNGZkOTdmZGVmY2MifQ"
-        },
-        {
-          "resource": "repo://src/server.ts#L97-L109",
-          "version": "repo-lines-v1:sha256:bc90d4d3d5b86a60e8c4f23e219c782660af29d91c64a460dbc9cd800bd5d60f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkOTQ3OTU3OTI3Njg1MDNhYTlhYjRhNzdiNzAxMTZmM2U1N2VhYzg5NzEzYTJmM2NjODYzOTUxNzZlNTVkYjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkMGYyZDNhM2FhZGEyNzU4NjQ1NzhkMGE0MzkxNTYzOGQ1NDNmZWNhMmM5NDg1OGRiOTQxMjExZTg2Y2VmMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIwZDc1NTgwZDRhYWU0ODNhMWQ2ODZlYzVjMzk2MDY3NWE5OTY4NThjMGIxZGNiYThjMzkwNTQ5NmM1ZWI0YjEifQ"
+          "resource": "repo://src/server.ts",
+          "version": "repo-file-v1:sha256:daf8bd7ab896dd3ef3e93191061168f8e2e18169f90474ae6a8f1bbb5fa2b378"
         }
       ]
     },
@@ -143,20 +123,8 @@
       "statement": "频道下载只在频道选择授权平台时取得其 Cookie 文件；普通直连下载会按 URL 主机匹配已配置的 YouTube、Bilibili、X/Twitter、Facebook 或抖音 Cookie，微信视频号则要求 yuanbao Cookie 并经独立的 `weixinCookieFilePath` 传递。",
       "evidence": [
         {
-          "resource": "repo://src/services/download.ts#L305-L325",
-          "version": "repo-lines-v1:sha256:d1a2300d5f341b8fc37c7367708080307555ad4b294f7ebfe9cba8878c3b8d7c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyMDQyNDcxYzZiNTRmNjAyNzIwZjBlYTJkN2ViZTgxNzk4NWZkODlkMjNlNmMwZjg3ZTVlYTVhNmMzNDI5MDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzZDg4NjljYmEyMjJlMDAwM2IwZjI1YmExODMxM2I1Nzc3YTU1MDkxZDdmZjE4NjA5OTZkODg3NzY1OTI0ODgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI5ZTc1OThmNWE0NTUzMzkzMWYxMTc1N2VjZTkwOGM2YTlmOGM3MzZjYzY1ZjIzMmI4M2M4YzAwY2ZmMDkxNTkifQ"
-        },
-        {
-          "resource": "repo://src/services/download.ts#L343-L380",
-          "version": "repo-lines-v1:sha256:057b05d73f02c85089643bc623b6b1610b80f3ee9dabbb67933110c71b3ee809:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJhMDgzYTVjM2Q1MjNjMWNjNzQ3ZTc4YTU1YjhlMTE1YjlmMTAwNzExMzJmZTc2YjhiNTNlNjBjYTUxODFmNzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEyZDc3NjM3OTE0MGZhYzVjYTg1ZWMxMzM3NjhmMjcwMDNmMGY0MTJmODQ1OWNiZjJlNmU3ZWQyNWMyYjMzOGYifQ"
-        },
-        {
-          "resource": "repo://src/services/download.ts#L531-L589",
-          "version": "repo-lines-v1:sha256:d3daef6a80940c8b85b0380ca42606eb8a0da7fe83ef2eb11c23455cb3c5d388:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3MTg2ZWY1NGU0YzhhM2MzNTBhZmFjYTNmZWI1YjFiNDg0ZmYzMzRiODA2MmRjMDcxMjk4ZmYxNGYxNWU0MzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1ODlhNzQ0NGQ5OWQxMDYxOGNjYTc1YTAwZDBhZmJhZmI3M2M5N2NiYjQ3OWYzOGQ0ZWVmOTgzMTQ3MTdhY2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkOGExN2U5N2E3ZmY1Mjc2NzVkY2UwOTAyZmIyNzBkMjZlZGIxYjFmZGFkNmRkYTcwMDk0YWI3ZDBjNmQyOTUifQ"
-        },
-        {
-          "resource": "repo://src/services/download.ts#L732-L803",
-          "version": "repo-lines-v1:sha256:334a84b483fb0de53f95efe42da0004e03940f99323565ad821bed1968f8fb08:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjZDk3NGExOWQxODYyMjM2MWJhYTgyNmU2OWIwOWY5MWRkM2I0OTIxM2JjMDliMThiNDcyODYyOTMzOGU2N2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyYTJjYjI1YTEyMmI0NDIyMWE2MjM0ZWM2NjBhN2I1ZmI3ZjliZGU3YjNiOWUyYjNjNTU5YTBkOTZmYWM3MzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRiNzIyNWFhNGI5NTg0MGVlM2Q0NTA4NDA2MzQzNGI3OTMxMzFlOGY1NzI0NmRkOGE1MjkzMjg1YWJjOGNhN2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg0ZWRlZTA0ZjNkOTA4ZjI4ZWFjNTZkNWRlOWFlYjhmZDhkNzA2NzFmZjdlMDY2MWI5Y2VlZGViODQzNTllZTEifQ"
+          "resource": "repo://src/services/download.ts",
+          "version": "repo-file-v1:sha256:c0bd389debd5f5c6bceac74c5ac8894cb52f6139c2cfbfb21cb828bed50fd10e"
         }
       ]
     },
@@ -177,10 +145,60 @@
           "version": "repo-lines-v1:sha256:1c0d29118ce55643d4f697db7c17cae241f3cd6c429a0ff06ec13f84ff270220:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlZmEyYTQxMTYwZDAyZDVlOWJjM2NiZGRjYzIzNzU0M2JhYzI3OTI2YzQ2OTk1YjEyYzZjZTAwOTUzODAyOTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwZjMyNzAwZWEzNGQyYmNlYzI4MWY4NzU0MThjN2FjMzhhYzI5MGViYjEyMThkNzBjYWMxZTAxZGVlNmE2ZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxN2Y3YjY2OGEwYzc2NzM4MGJmNjFlMWFhYzZlMDMyNTBmYTgyNWI4NGY0MzY0ZjI1NWYzNGNiMjM0ODRmNDIifQ"
         }
       ]
+    },
+    {
+      "id": "claim_b1089fe82402407ebc3894fd7f0a3112",
+      "statement": "可选 MUSIC_MOUNT_PATH 必须是绝对路径；启动时验证其可用，且真实路径不能为根目录，也不能与下载挂载相同或互相包含。",
+      "evidence": [
+        {
+          "resource": "repo://src/config.ts",
+          "version": "repo-file-v1:sha256:c7bbde30abec9badac96c0257398c4c675940f851e59a8ee194cd20a39b410ba"
+        },
+        {
+          "resource": "repo://src/music-archive.ts",
+          "version": "repo-file-v1:sha256:c9c26b6e8d299e83032f8a3de4e22c05c888581ba52f87190b7b5f76495520df"
+        },
+        {
+          "resource": "repo://src/server.ts",
+          "version": "repo-file-v1:sha256:daf8bd7ab896dd3ef3e93191061168f8e2e18169f90474ae6a8f1bbb5fa2b378"
+        }
+      ]
+    },
+    {
+      "id": "claim_7efbd41b00044664ab2610df03e98849",
+      "statement": "单视频代理规则按 ID 存储非空 DNS 域名数组和代理 ID 或直连 null；域名转换为小写并拒绝 URL、通配符、IP、重复域名及不存在的代理，引用中的代理不能删除。",
+      "evidence": [
+        {
+          "resource": "repo://src/services/proxy-rules.ts",
+          "version": "repo-file-v1:sha256:8e006a467fc2fde052d7efb95e3c20ae6c32e0b04461462e6003839bb2bc6d8e"
+        },
+        {
+          "resource": "repo://src/services/proxy.ts",
+          "version": "repo-file-v1:sha256:00c0d050465c68c1a8571cf51a5962a3f47ce45d29ad6d80c3b386b65176dc2f"
+        },
+        {
+          "resource": "repo://test/integration/settings-proxy-api.test.ts",
+          "version": "repo-file-v1:sha256:579d2545161afafd8e212c6d2b24d302fbbe328628ce735378851cc3469d6401"
+        }
+      ]
+    },
+    {
+      "id": "claim_1a52d17ae60f416ca88088ff01c6be78",
+      "statement": "单视频下载选择 auto 时以 URL 主机的完整或点分隔子域匹配最长规则，无匹配或规则代理为 null 时直连；显式代理或 null 不调用规则，预览和创建各自重新探测选择，频道下载不使用此规则。",
+      "evidence": [
+        {
+          "resource": "repo://src/services/download.ts",
+          "version": "repo-file-v1:sha256:c0bd389debd5f5c6bceac74c5ac8894cb52f6139c2cfbfb21cb828bed50fd10e"
+        },
+        {
+          "resource": "repo://src/services/proxy-rules.ts",
+          "version": "repo-file-v1:sha256:8e006a467fc2fde052d7efb95e3c20ae6c32e0b04461462e6003839bb2bc6d8e"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-10-31T15:11:20.586Z"
+    "at": "2026-12-12T18:21:15.904Z"
   }
 }

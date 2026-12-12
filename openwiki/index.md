@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # 文件
 
-- [VidHarbor 代码 Wiki 导航](quickstart.md) - 面向安全变更的 VidHarbor 仓库导航，说明系统边界、代码入口、按领域分层的阅读路线和聚焦验证命令。
+- [快速开始与任务地图](quickstart.md) - VidHarbor 的私有部署、视频与音乐使用入口，以及按架构、工作流、运维和测试领域组织的变更导航。
 
 # 目录
 

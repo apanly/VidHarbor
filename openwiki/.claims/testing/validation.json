@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:90a9a83e4fec32e78b2c661589b28f497aec712eb3afee8f43954a4042aea54f",
+  "pageVersion": "sha256:dba00e6855ed747f39f54b89865b3eb7ca88e9401909100a345d44a42c97ecdd",
   "claims": [
     {
       "id": "claim_78b8029605df4cbca426fd42b68174bc",
-      "statement": "VidHarbor 的测试命令是 Vitest；贡献流程要求依次执行 `npm ci`、以 `--run --maxWorkers=1` 串行运行测试、构建，以及 `docker compose config --quiet`，并要求自动化测试离线且不使用真实站点或凭据。",
+      "statement": "贡献检查要求在 music 中执行 Go 测试和 go vet，再执行 npm ci、单 worker 的 Vitest、构建和 docker compose config --quiet；自动化测试须离线，不依赖真实凭据或网络。",
       "evidence": [
         {
-          "resource": "repo://CONTRIBUTING.md#L7-L23",
-          "version": "repo-lines-v1:sha256:6845aa8b8eab729c4472b2cbfd421938d9cab7539375a547d0d1b9fae3b6e3c3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyNWUwNzA2OGJhYWI1NGNiZTVjYjljMzcyZGMyMDEzODBiNTdhZTI4YjEwMGUzZjk3NTBiNzUwZTdkZjYwMDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0NDZkM2U5ZGJlMGVjMDJhN2Y0ODg5OGM3OGM5ZGM1YzQ4NTk0MTQxOTk3ODhmNmQzN2EzMmYzNGNlNGI2ZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3MjFlZGQwMjRjOTQ5YjA2ZGU4MTdmYjFhMGFjNmJkNDYzNTMyMjgzNDY2ZGI2NDI0Yzc1ZmUxY2UzZmEwYWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxMGZiMmFlN2MxMTU2ODE1YTBmNDdkOTkwYTFjMzJlMjU4MDQ5NGVkMmE1MDIwNTNmNzFlMDJhMTgwYmUwNDQifQ"
+          "resource": "repo://CONTRIBUTING.md#L7-L25",
+          "version": "repo-lines-v1:sha256:c9e04efa15799f9acac20dd05c2b8cc5f765972d5315dc230c1fc720547f8ff0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyNWUwNzA2OGJhYWI1NGNiZTVjYjljMzcyZGMyMDEzODBiNTdhZTI4YjEwMGUzZjk3NTBiNzUwZTdkZjYwMDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0NDZkM2U5ZGJlMGVjMDJhN2Y0ODg5OGM3OGM5ZGM1YzQ4NTk0MTQxOTk3ODhmNmQzN2EzMmYzNGNlNGI2ZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3MjFlZGQwMjRjOTQ5YjA2ZGU4MTdmYjFhMGFjNmJkNDYzNTMyMjgzNDY2ZGI2NDI0Yzc1ZmUxY2UzZmEwYWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxMGZiMmFlN2MxMTU2ODE1YTBmNDdkOTkwYTFjMzJlMjU4MDQ5NGVkMmE1MDIwNTNmNzFlMDJhMTgwYmUwNDQifQ"
         },
         {
-          "resource": "repo://package.json#L10-L15",
-          "version": "repo-lines-v1:sha256:165ecabf49fdd610f6fdc1c4a5d9c92648fd063e5565245100d2c72411ce5fe9:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQ4MzNkNTk0OWMwM2E0MGNhOTUyNDkxNjEwYTY2NTk2NDRiM2FhNDY2MzYyZjc5OTAyMGRiZjE5ODE1NDdkYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQ1Y2QyZmI0ZjNkZjg4NDUxNTI1NWIzOTUyM2YyZjhiNTQ3MmJlZWE5ZjU2NmZmY2EyMDRkYjgwMjU2MTA0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWUwOTUyZjAzZDNmMGE1Njc5MTU3YjRhZGRmOTZlNjI3MzAxZDNjY2ViMzIxMzQwODA3ZWE4MGU3ZWJhYzJjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzY0M2NiN2M2MDUwNzY5NDI3YTJhNWMxODRhYzFkMWE5ODQxYTUwMjlmNTRlOTZjZmRhZGE1ZTkwNGJlZGVkMSJ9"
+          "resource": "repo://package.json#L10-L16",
+          "version": "repo-lines-v1:sha256:7dcf728f3f4b748aac34d251b467bfa0f668b4aa40bc2869f77c86b266cd4029:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQ4MzNkNTk0OWMwM2E0MGNhOTUyNDkxNjEwYTY2NTk2NDRiM2FhNDY2MzYyZjc5OTAyMGRiZjE5ODE1NDdkYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTg0NDQ1YTdjYzYxYjU2NDljODQ0ODEyYTVlMzkyMzk5MTdmMjQwM2NjNDNkY2ZmNjA4MGQxZTdhOTY2MjIwZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWUwOTUyZjAzZDNmMGE1Njc5MTU3YjRhZGRmOTZlNjI3MzAxZDNjY2ViMzIxMzQwODA3ZWE4MGU3ZWJhYzJjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDNjODU0ZjdhNzU0Yjg2NDcxMDA3YWVmODYzYjA4OTUxYmZiNzNlZmE4NTkzNzdlNzdlM2E5ZDE1YTlkN2QxNyJ9"
         }
       ]
     },
@@ -70,11 +70,11 @@
     },
     {
       "id": "claim_038191133f4d4d1681483dd89d5b6b8c",
-      "statement": "`npm run build` 会删除旧 `dist`、编译 TypeScript 和 Sass，并复制 Bootstrap、静态资源、迁移 SQL 与视图；因此构建验证覆盖发布目录资源，而非仅类型检查。",
+      "statement": "npm run build 先清空 dist 并构建 TypeScript、Sass、静态资源、迁移与视图，再编译 Go 音乐可执行文件，因此验证的不只是类型检查。",
       "evidence": [
         {
-          "resource": "repo://package.json#L10-L14",
-          "version": "repo-lines-v1:sha256:6aa22c1521e5d20d6f4ac8e61cf7554c65195e56f332e03d2afd9e755bd190fd:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQ4MzNkNTk0OWMwM2E0MGNhOTUyNDkxNjEwYTY2NTk2NDRiM2FhNDY2MzYyZjc5OTAyMGRiZjE5ODE1NDdkYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTg0NDQ1YTdjYzYxYjU2NDljODQ0ODEyYTVlMzkyMzk5MTdmMjQwM2NjNDNkY2ZmNjA4MGQxZTdhOTY2MjIwZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWUwOTUyZjAzZDNmMGE1Njc5MTU3YjRhZGRmOTZlNjI3MzAxZDNjY2ViMzIxMzQwODA3ZWE4MGU3ZWJhYzJjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDNjODU0ZjdhNzU0Yjg2NDcxMDA3YWVmODYzYjA4OTUxYmZiNzNlZmE4NTkzNzdlNzdlM2E5ZDE1YTlkN2QxNyJ9"
+          "resource": "repo://package.json#L10-L16",
+          "version": "repo-lines-v1:sha256:7dcf728f3f4b748aac34d251b467bfa0f668b4aa40bc2869f77c86b266cd4029:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQ4MzNkNTk0OWMwM2E0MGNhOTUyNDkxNjEwYTY2NTk2NDRiM2FhNDY2MzYyZjc5OTAyMGRiZjE5ODE1NDdkYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTg0NDQ1YTdjYzYxYjU2NDljODQ0ODEyYTVlMzkyMzk5MTdmMjQwM2NjNDNkY2ZmNjA4MGQxZTdhOTY2MjIwZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWUwOTUyZjAzZDNmMGE1Njc5MTU3YjRhZGRmOTZlNjI3MzAxZDNjY2ViMzIxMzQwODA3ZWE4MGU3ZWJhYzJjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDNjODU0ZjdhNzU0Yjg2NDcxMDA3YWVmODYzYjA4OTUxYmZiNzNlZmE4NTkzNzdlNzdlM2E5ZDE1YTlkN2QxNyJ9"
         }
       ]
     },
@@ -83,26 +83,114 @@
       "statement": "Dockerfile 在构建和运行阶段验证目标架构及原生依赖，Compose 从当前源码构建服务、将 3000 仅映射到 `127.0.0.1:3002`，并以命名卷持久化 `/data` 与 `/downloads`。",
       "evidence": [
         {
-          "resource": "repo://Dockerfile#L104-L129",
-          "version": "repo-lines-v1:sha256:54a18e83f59f69e48df8c39531d8d8e79cb0ec76099f95f94e2be07b7742fd30:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmZGIyNDZhMzEyOTQ5ZmM4ZmM0ZjVkNjJmNTdmNTA5ZDNjMmJkZThiNmZiOGNjMzc0M2NiM2ZlYWM3YzVjYTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YWEzNzI3MTc2ODkwZTlkZjI0ZjU3MDRhMDNlYmZiMGIzYzA5ZmJiNjVkZDJmYWE2NjhmZDYwNzAzOWI5NDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ0OTQ1YjUzZDUwZmI5MTAyOGYxMDA3MjY3ZTBhMjYyYWI1NmMwYWMzNjg4Y2E3NzMyYTBiZjhmNmM0MDY4YmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlODg3MjVmM2E4ZWRlZjUyMWE5ZmY0MjBiMDQ2ZTJlYTFhN2U3MzMzMmJjZWI5MzBkNWQ5YTEyNjVjOTZmZDMifQ"
+          "resource": "repo://Dockerfile#L113-L139",
+          "version": "repo-lines-v1:sha256:403418206941214f3766d04bdf12b4e2f838c0573bf354a88a241686dd06edec:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmZGIyNDZhMzEyOTQ5ZmM4ZmM0ZjVkNjJmNTdmNTA5ZDNjMmJkZThiNmZiOGNjMzc0M2NiM2ZlYWM3YzVjYTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YWEzNzI3MTc2ODkwZTlkZjI0ZjU3MDRhMDNlYmZiMGIzYzA5ZmJiNjVkZDJmYWE2NjhmZDYwNzAzOWI5NDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ0OTQ1YjUzZDUwZmI5MTAyOGYxMDA3MjY3ZTBhMjYyYWI1NmMwYWMzNjg4Y2E3NzMyYTBiZjhmNmM0MDY4YmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlODg3MjVmM2E4ZWRlZjUyMWE5ZmY0MjBiMDQ2ZTJlYTFhN2U3MzMzMmJjZWI5MzBkNWQ5YTEyNjVjOTZmZDMifQ"
         },
         {
-          "resource": "repo://Dockerfile#L15-L29",
+          "resource": "repo://Dockerfile#L23-L37",
           "version": "repo-lines-v1:sha256:952075503f3ed2b963114cfef3fcc5fcc3053e1a6ba212ef57cb27344c81384f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmODU3YTU1Y2Y3NDhjZDNhZjlhNWMxNTQ1Yzc3ZjIxNTMwYjBjYjY3NWI0ZjNkMzJjODQ2YmIzOGY2NjQwYmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmMzZjMGQwZmUxYzRmMjA1YWJlYjQ1OTRlZDkwYTM0ZjMxNGFlYTVlZWZkZTUyYzg1YjkzMThlZTNlZGI0YjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUzMjY5ZDBjYzdmNWIyYTNhY2JiOTk0ZDdkYzVkZWYyODdkNjg1NGY2YmExZGEwMThiN2IxOWNiMzJiNzFiNGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4ODdkZjE2ZjA5NGFmZTM3OWRlYmQyMTUzODZkY2NlYWRmZmIxMmQ5NDhiOTYzOTEzYTcwMTJhMjk3ZTkxNzMifQ"
         },
         {
-          "resource": "repo://Dockerfile#L62-L72",
-          "version": "repo-lines-v1:sha256:00df375e78fe2ca1747ce65cd0b3570316d3db754cb22980bc6c152d4f3cdde3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwMDBhMDYxYTA2MThkNjAyOGE0MjMyMjkxNDE5YzA4NjM5ODY0M2RlODFhZDk1ZWE5Y2I2OTkzNzBjMjUzZTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmYzE5ZmRhYTU5YzJmMWY3MTI5OThiNDkzZDViNTEyMDczZWUwMGE4NTIxYTliODJmYjRmZGJhM2RlMWU2NDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2YjAwZmNjY2JlZGM2YWE3ZGMzMjZhMDdiNGMzMzY1NzFiNzAxNDdjNWJhYzZjNGNlNmU2OTc3OWYyYjRkYjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVkZjk5Mjc2ZWI3ZTU0ZTlmNDVmYzVjNDkzYzBmOWEzZTI0OTVkMTZiNTc2ZmIyNGNmZmFiNzliZTAzNTMyMDAifQ"
+          "resource": "repo://Dockerfile#L70-L80",
+          "version": "repo-lines-v1:sha256:2b52a9beac82394a8f743bccf79b864f6064e73e18d635e0a0ca20ebe81d1b08:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3MDYxNzVlY2ZmYmE3OGJkYmNjMTkzZjkyYjE1YjlhNTdhYjU5OTM3NzRiMjBhZmQyMWZjMDY4ZDI2NTU1NjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmYzE5ZmRhYTU5YzJmMWY3MTI5OThiNDkzZDViNTEyMDczZWUwMGE4NTIxYTliODJmYjRmZGJhM2RlMWU2NDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2YjAwZmNjY2JlZGM2YWE3ZGMzMjZhMDdiNGMzMzY1NzFiNzAxNDdjNWJhYzZjNGNlNmU2OTc3OWYyYjRkYjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVkZjk5Mjc2ZWI3ZTU0ZTlmNDVmYzVjNDkzYzBmOWEzZTI0OTVkMTZiNTc2ZmIyNGNmZmFiNzliZTAzNTMyMDAifQ"
         },
         {
           "resource": "repo://compose.yaml#L1-L17",
           "version": "repo-lines-v1:sha256:084cdbb6dbe55b37d2c8ad4d8c178ebad09154de94dcde8a5c874b8ca94b8163:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNzNmY2NkYzk5ZWE4MzU5NjdjN2RlZTdlZmJlZDFmM2NhODcyNjBkOTI5MzE4NTBmZGQ2NmRhOGNiMTJmMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiODQ3OGZiNjk5MWVlNGRiMDA3ZTRiZjNjNGVhYmExZDgyOTI1YmVkN2UzY2ZmZDA2MDg5OTRlNTAyYTIzMjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_44a60b8b1afb46a48a76b7afaca1cef6",
+      "statement": "CI 在 main push 和 pull request 上运行 Go 测试、npm 安装、单 worker Vitest、构建和 Compose 配置检查，并过滤指定的纯文档改动；CI 不执行 go vet 或构建发布镜像。",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/ci.yml#L3-L38",
+          "version": "repo-lines-v1:sha256:b3b6d5c0005757e2dcdf3e9f30f9b06a55aa44733a208475c89ea929533202ac:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5NmRjNDgxNDlmNWE4M2QxZWQ2ZGJiMzliYmM3ZTJiOTAyYWEzZDM0ZDZiZDVhZTRiMjkxYjY4ZGYwY2E3OWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5N2RjYjAzMzFlYzc1YTE2ZDE1NzJiMThiNjgxMzc5MWQzMzczNzU3MGRjN2YyMzFiNzBhZWI0NjE3OTBjMDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiY2I0NDM0MjI1ZDljMjU4Y2UxOTUxM2Y4MTUyYmM4YWQ5Y2MxMTMxNzM3ZjI3NWYwMzAzZThlNDIwNjMzYjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://CONTRIBUTING.md#L9-L23",
+          "version": "repo-lines-v1:sha256:c93a3a85495cafdc0c2470f19eb178922f341c18fe8cbde12d28cff2fab309f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxM2I4MjA4ZTMzZTdlNjFhYzY3NTg3OWI5YmNlZWI3M2YyZDdmMmRlMTk3YzMxYWFkZDE0MmE0OTAwMjg2MDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzA2YzU2MWQ1YzMyNzM0MzY4NTI2OGE0NmIzMzkxZjM5OThlZWU4OTBkMmJlNTFmMGQyMWNjNGE1M2FlNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzMDc1MGJhYzBhM2ZkNzQ5ZWFmMTQxZDBjOTcwN2VjZDA0ZjJhMThkMzIzZDA1Y2I5MzgyNjgzNjQwZWZmMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3NzNkODEzYWM3YTQ4YTk1YjczZDMzNThkMjE4NmRlN2ZjZGUwYmZiMThhMWUxYTRmZTczNWQyN2NlOGVhMDAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_47e083dd83fb4e8ebc25520ae776d298",
+      "statement": "Go 音乐测试以替身 transport 验证目标限制、去除地址头、无损质量选择、FLAC 内容校验及不向媒体请求泄露 Cookie；TypeScript 集成测试覆盖签名选择、队列归档、重试去重和音乐库路径安全。",
+      "evidence": [
+        {
+          "resource": "repo://music/main_test.go#L19-L121",
+          "version": "repo-lines-v1:sha256:de2f605c0fdd2b97d4c84549ac52689df221e382a75c2f523add7b0f37ffe9ba:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyYzViNGFlNmYwNDlkN2EzNzJmNzAyYjk4YmNkYzgzZGUxYzhlNmE3MmQwYjA5MzFkNDY0ZWFkMzU0ZDMzMGNkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJjMjBlOTc4NDQ3M2E3OGZhMTc1ZjQ1OTMwYjVhZWZjMmFmZTYxZDI0ZjQ2NTY4M2QxYjE2OWM1YzA1ZjBiNjU4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4Y2UwODZiMzYyYTlhZTVkNTgwM2M3Njc3ZWZmMDI3OTU1ZTI5YTZiZjY4ZDRhYTlkODQxNjg0MDk5NDVkMGIzIn0"
+        },
+        {
+          "resource": "repo://test/integration/music.test.ts#L144-L250",
+          "version": "repo-lines-v1:sha256:da07da45152bdb76710d0e903d3209a7d828d338dbef6b88e1bc3df43d5e405c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4NDc3Yzk0NTZlMmRkOTE1NzRkYjAyMjc2MTNlZmVkM2FjNTIxMmU2MTAyMGUyMzNjMzkzYWE2ODRkYzM1ZDc2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIyMmQxMWNhZjQzZTk3ZWYzNjllNmJlZWQxYTI2OGJkMDU4MzhmMjliOWRkMjU0YmY2OWJhNjQ4ODQxNDcyMzRhIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmOWI1MTc4NzUyY2MxOWEyMGFhMGE3Y2NiOWVjMzM2YmE1ZTIzNDBjODBhN2IyZTFhNzA3MmE0ZTk4NjBmMWMxIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MiwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJkODE3ZmJiNzNjOTJiMzZkNWU0ODk2ZmY1MWMxYjU4ZWVjMzMwYmJlOTYxYmEwNWZjNjIwNWY4NjdlYTFiY2Y2In0"
+        },
+        {
+          "resource": "repo://test/integration/music.test.ts#L54-L142",
+          "version": "repo-lines-v1:sha256:454b60c849a812fe1d6e634235c766192924246351fb4711403e2e09c51a16bb:eyJzZWxlY3RlZExpbmVDb3VudCI6ODksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczZGZmNDM1OTliN2ZhMGE1MWEzNWQ3YjZlY2JlODQ1ODJjZjQ5ZjM2YjVmNjgzNDU2ZWJhYWMxMWNjZmZkMGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0OWY5Nzg2NDNmODM5ZjlmYzIwYjg4OTI0YmNhNGRjMTcyZDYzNzY0NjVkNTY4NGE2ZjQ0ZTA2ZWI3OTg2NDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM2ZmIwMTM0MjM3Mzk3MjZkOGFjYjMzY2EzMzg3NmFmOWNkZWM5MTBlNDRlYTM3Yzg5MzlmM2NkODk2MmQxODYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b4fc99f47ead45e1b4ae181e102904f1",
+      "statement": "代理规则集成测试验证域名规范化及冲突、无效域名和网络选项的拒绝，以及被规则引用的代理不能删除。",
+      "evidence": [
+        {
+          "resource": "repo://test/integration/settings-proxy-api.test.ts#L392-L426",
+          "version": "repo-lines-v1:sha256:f60a1b471e58f753a1cd6de00d85f312988ad1e811d72cd791d2f814ee6dae0a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4ZTMwNGNlOTc3N2JmMjIzYzEzMTBiZWRkMTRjZGJjYjAxODkyMTZkMTQwMjc1NzA2NjViNDQ0ODdiOTRmNWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3NzlkMTE4ZDZlM2NiZjQ1MDUzOTc0OGRlZTdhNDMwN2FjYmU2NDQ2Y2JhMjk3ZjI3NjBmYTVkMGJiYTFiYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4027fae190114bcb9d6308eecadcfca7",
+      "statement": "数据库集成测试覆盖空库迁移至 schema 10、旧版本数据保留及约束，并拒绝未知迁移版本、损坏数据库和不匹配的 schema。",
+      "evidence": [
+        {
+          "resource": "repo://src/db/migrate.ts",
+          "version": "repo-file-v1:sha256:b114bec34b2b68788ef4a22bda2006a915bfa648cd0b2d50eb8fd0c90dc57a85"
+        },
+        {
+          "resource": "repo://test/integration/database.test.ts",
+          "version": "repo-file-v1:sha256:a3ee4a5aeccfc4f9b97b3c6361bf491da94f0d349daa3c57726985bd0c4daab2"
+        }
+      ]
+    },
+    {
+      "id": "claim_fdaa9582377a489688e465683567fc80",
+      "statement": "稳定 Docker 验收使用指定的 Linux amd64 或 arm64、Docker 和 Compose 版本及 vidharbor:v0.2，构建并检查镜像和许可证，再以隔离挂载检查服务、音乐入口、启动事件以及设置重启持久化；它不验证真实站点、代理或长期稳定性。",
+      "evidence": [
+        {
+          "resource": "repo://docs/testing/stable-docker-test-environment.md#L157-L231",
+          "version": "repo-lines-v1:sha256:847f26bd146694869a79405e854bb944d0b6ee337d6f43eeedf24567052c89aa:eyJzZWxlY3RlZExpbmVDb3VudCI6NzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhYzJjYzJhM2Q1NmE0ODQ5YzRjYTM3ZDcyMmFjODExNTliOWJiMjQzMjdjNmRkNjkzMTNiNzY1YjVhYzFhYTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1OGE5ZmJjMzc1ODI3NTk1MjIxYmFhZTdlNDQyYjU4M2VhZThkZmJmNzNlNjBhZGE2Zjg1YWY4YjkzZWE3MTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzN2NkYjM2MTYwMTYyZDk0Y2E2ZmNmMWExODAxYzJkM2U0MzQzNjRkYWJlNzFmZTFhNzRmYzBhYjgzNmFkN2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUxZDBiZmRlMGFmNjIxOWYxYmExNjkxY2NlMGU1NWI3YzZiYzRlODgyODdiYjk2MDQyNTI5YjZlNTg2OGFhMzYifQ"
+        },
+        {
+          "resource": "repo://docs/testing/stable-docker-test-environment.md#L61-L153",
+          "version": "repo-lines-v1:sha256:578c9c3d2a7e3e5b152efc356a5f2c0f186de1a1fe235769aa0f5cc50c86c9a3:eyJzZWxlY3RlZExpbmVDb3VudCI6OTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhN2MxMWNiMGQ4NjI2MzMyMTY5MzMyNmQ1MjI3NzdmNzI4MzFlNjdkMmYxOWFkMDE5YWIyZTJiZTc1ZDE5M2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjNDNmYjg5ZGQ3MTM5MTcwNmJiNjU1MzM3MTM5YWU2NmFjMTBmYWNjNDI2MmJjZDI0OGMyMjljZjBlMjVkMDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlZTYxN2NjZWRlMjk0N2RjYzI0Mjc4OTA4NTQwNTAyOGMxNDY3OTRiMTg5MDQyYjQ0Y2QwOWUwMzI4ZDg3ZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgzN2NkYjM2MTYwMTYyZDk0Y2E2ZmNmMWExODAxYzJkM2U0MzQzNjRkYWJlNzFmZTFhNzRmYzBhYjgzNmFkN2MifQ"
+        },
+        {
+          "resource": "repo://docs/testing/stable-docker-test-environment.md#L9-L44",
+          "version": "repo-lines-v1:sha256:a5032e09c637109430b76f558886f86c3baea5ba96cbf352c8448973ecafa866:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1MzE0ZjRiNzM2ZjQxZTNlMDg4MjMzNmJjYzg5Nzg5ZThiNWRlOTZmN2Q1NGJlMDM2ZDA0YzAzN2ViOTYwZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3NjgzM2QwMTEyOWM1ZGQ2OTZkYmVhZWM5NjM3YjI5NGQyMWExZTAyMWExODRhNTkwYjE4ZTdmZmFjYmZkMjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmM2EzNTFhOWI2ODI4ODFjNmFmOTg5NzgwMmExOGY3MjY0NjgxODJiYWY3NzU2NmE2MGQ1NThkOGQwMGM5NmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhmN2VkZTUzZjdlMjBkMjFlNThkZmFiZmJmNzI0ZWFhMWVkNGNmYzQxODM2NmVjOTNmODk5OGU2ZGNlNmYxNDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bbd7d5962b8d4ef4a68f691a7c3ab4f5",
+      "statement": "Docker 多阶段构建针对目标架构编译音乐程序，并在运行镜像中校验音乐可执行文件、yt-dlp 和 better-sqlite3 的架构。",
+      "evidence": [
+        {
+          "resource": "repo://Dockerfile#L1-L7",
+          "version": "repo-lines-v1:sha256:00a0bff1d24c9e0435be66fb47023680b4ee6a3f2ccab6661ce13d2bd41773c5:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjUwMzZjZTM5ZDc0ODg5OTIzZGM3ZjlkMWEzMmVhYTk1OTAwYmQyODkxNzM1ODlkY2E3NDhiYmVkYWJlNmQ3YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGJhYjhjMTZhMDU5MTMyMmFhYjYyY2ExYjIzODU4MGE1OTlmNGI5M2E0OWRlNDBiZmE5YTRlMjhkYjQ2YzhkZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTYzOGNlY2ZiZjNkNDkyN2I3YTcxMWJkN2ZlMTEwMTdhOWFhNDdhY2EwZTAxNGM1MWY2NmI1NmI2ZTgwNzdmNyJ9"
+        },
+        {
+          "resource": "repo://Dockerfile#L102-L124",
+          "version": "repo-lines-v1:sha256:3434456ede2b514de2c2498a4ed8595b7cb53015a1c4a96adae3f33ba144c250:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzODRhNTk5ZWQyMjUxMGYxMDM1NmViNTc1OGUxZTVjMzRhN2Q3ZDA1MTEwOGFlY2VhM2U3ODI1ODc0Zjk0NzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3YTI4MWZkNWU5OGUxMGI4MWIyOWY4M2E4M2ZjMzExMzg0Y2FhZjZiNjE5MDFmY2Q0Y2E2ZThlYmJlMGE3ZTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZhY2UxZmNkODhkMzM1NTUzODI1MjYxZTgwYTRiNjg4YzY5YTY3MWE5ZjZiYjUwMDBhOTNlMzgxZDg0ODY1ZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJhNDRlOGYzNjk5NzY5MWZiYjlkMDY4NTI0NjRmMTczYjEzMTM3ZGFhYmM0M2U3ODViNTViOTI2MDhiZGRmN2YifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.2",
-    "at": "2026-10-31T15:11:20.586Z"
+    "at": "2026-12-12T18:21:15.904Z"
   }
 }

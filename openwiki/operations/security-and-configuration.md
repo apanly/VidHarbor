@@ -5,7 +5,7 @@ description: 说明 VidHarbor 的可信部署边界、启动配置和持久化�
 tags: [security, operations, configuration, credentials, filesystem]
 verified:
   - by: openwiki/0.7.2
-    at: 2026-10-31T15:11:20.586Z
+    at: 2026-12-12T18:21:15.904Z
 sources:
   - id: openwiki-source-3a44815832a872f4778f822b
     resource: repo://SECURITY.md
@@ -17,6 +17,8 @@ sources:
     resource: repo://src/filesystem.ts
   - id: openwiki-source-e9a7718a47393eae527e362a
     resource: repo://src/http/same-origin.ts
+  - id: openwiki-source-e4312bf909d6e54fe6594dfa
+    resource: repo://src/music-archive.ts
   - id: openwiki-source-30251934397a2f490ed8dbae
     resource: repo://src/redaction.ts
   - id: openwiki-source-32b2208fe556da72eddf6ac3
@@ -27,11 +29,15 @@ sources:
     resource: repo://src/services/cookie-authorization.ts
   - id: openwiki-source-71e51fdd587e66e3fc3f092c
     resource: repo://src/services/download.ts
+  - id: openwiki-source-e3aedda8c3b8516f982b8dfb
+    resource: repo://src/services/proxy-rules.ts
   - id: openwiki-source-ac8d78708fbfe0044e8179d3
     resource: repo://src/services/proxy.ts
   - id: openwiki-source-c81e95770efa839b8d682b84
     resource: repo://test/integration/cookie-authorization-api.test.ts
-generated: { by: "openwiki/0.7.2", at: "2026-10-31T15:11:20.586Z" }
+  - id: openwiki-source-afa51c22b1650784e49d46c4
+    resource: repo://test/integration/settings-proxy-api.test.ts
+generated: { by: "openwiki/0.7.2", at: "2026-12-12T18:21:15.904Z" }
 ---
 
 # 安全、配置、凭据与文件系统安全
@@ -53,8 +59,9 @@ API 内部错误日志有意只记录方法、路径和错误类别，避免未�
 | `PORT` | `3000` | HTTP 监听端口；仅让可信网络路径可达。 |
 | `DATABASE_PATH` | `/data/vidharbor.db` | SQLite 数据库位置；其父目录也是 Cookie 目录的基准。 |
 | `DOWNLOADS_MOUNT_PATH` | `/downloads` | 可下载文件系统挂载的根边界。 |
+| `MUSIC_MOUNT_PATH` | 未设置 | 可选音乐归档挂载；设置时必须是绝对路径。 |
 
-启动先确认 `DOWNLOADS_MOUNT_PATH` 是目录且具备读、写、进入权限，并执行 `yt-dlp --version` 和 `ffmpeg -version`。随后服务在 `dirname(DATABASE_PATH)/cookies` 初始化 Cookie 存储、打开并迁移数据库、恢复中断状态，再创建下载 worker 和调度器，最后才监听 HTTP。任一前置检查或初始化失败都会使启动失败并清理已创建的运行资源。
+启动先确认 `DOWNLOADS_MOUNT_PATH` 是目录且具备读、写、进入权限；若配置音乐挂载，还会验证它可用且真实路径不是 `/`，与下载挂载既不相同也不互相包含。然后执行 `yt-dlp --version` 和 `ffmpeg -version`。随后服务在 `dirname(DATABASE_PATH)/cookies` 初始化 Cookie 存储、打开并迁移数据库、恢复中断状态，再创建下载 worker 和调度器，最后才监听 HTTP。任一前置检查或初始化失败都会使启动失败并清理已创建的运行资源。
 
 默认布局下，`/data`（数据库及 `/data/cookies`）和 `/downloads` 都应是持久化卷，并以最小权限、加密/受控备份和受限恢复流程保护。不要把数据库或 Cookie 目录放在可由不可信用户读取的宿主路径；备份同样含有秘密。下载并发从 SQLite 的单例 settings 行读取以构造 `YtDlpTaskManager`，所以修改该值仅影响下一次启动创建的 worker，而非已经运行的 worker。
 
@@ -62,7 +69,13 @@ API 内部错误日志有意只记录方法、路径和错误类别，避免未�
 
 代理只接受 `http`、`https`、`socks5`，端口为 1–65535；用户名和密码必须同时提供或同时省略。服务把结构化输入编码为完整 `proxy_url` 写入 SQLite，因此该数据库是凭据存储，不应当作可分享的诊断工件。对列表、创建和更新响应，密码只以保留前两个字符并追加星号的 `maskedPassword` 给出；仍应将用户名和代理端点视为敏感元数据。
 
-删除代理前会查询频道引用；仍有频道使用时返回 `PROXY_IN_USE`，防止配置悬空。运行时收集数据库中的已知 `proxy_url`，对 worker stderr、恢复失败和运行失败信息替换完整 URL 及 userinfo，并限制 stderr 为 4 KiB、最终失败原因为 1 KiB；这是一层针对已知值的防线，而不是将原始 URL 写入日志的许可。
+删除代理前会查询频道及代理规则引用；仍被使用时返回 `PROXY_IN_USE`，防止配置悬空。启动时收集数据库中当时已知的 `proxy_url`，对 worker stderr、恢复失败和运行失败信息替换完整 URL 及 userinfo，并限制 stderr 为 4 KiB、最终失败原因为 1 KiB；启动后新增或修改的代理不在这一启动快照中。这是一层针对已知值的防线，而不是将原始 URL 写入日志的许可。
+
+### 单视频代理规则
+
+`/api/proxies/rules` 管理一组域名到代理 ID 的规则；`proxyId: null` 表示直连。创建或更新必须恰好提供非空 `domains` 数组和 `proxyId`，后者为 null 或已存在的正整数代理 ID。域名归一化为小写，只接受 DNS 标签形式，不接受 URL、通配符、端口、IP 或单标签；同一规则内或不同规则之间的重复域名均返回 `PROXY_DOMAIN_EXISTS`。缺失代理返回 `PROXY_NOT_FOUND`，缺失规则返回 `PROXY_RULE_NOT_FOUND`。
+
+单视频直连下载的 `proxyId` 为 `auto` 时，按输入 URL 的主机名选择完全匹配或以点分隔的子域匹配，多个规则中最长域名优先；无匹配或最具体规则为 null 均直连。显式代理 ID 或 null 绕过自动规则。预览会在自动模式返回所选代理名称；探测和创建均重新选择，因而两次请求之间规则变更可能改变选择。频道下载使用其自身的代理选择机制，不经过此单视频规则匹配。
 
 ## Cookie 授权：秘密文件而非可导出数据
 
@@ -106,7 +119,8 @@ sequenceDiagram
 变更此区域时，至少运行覆盖相应边界的测试：
 
 - `test/integration/cookie-authorization-api.test.ts`：同源拒绝、二进制上传、Cookie 响应不泄露、无内容读取路由及频道引用删除保护。
-- `test/integration/settings-proxy-services.test.ts`：settings 单例、代理协议/输入约束、SQLite 中的凭据存储形式、遮罩响应与引用保护。
+- `test/integration/settings-proxy-services.test.ts` 和 `test/integration/settings-proxy-api.test.ts`：settings、代理校验、凭据遮罩、规则域名冲突和引用保护。
+- `test/unit/errors-redaction.test.ts`：错误和代理凭据脱敏及长度限制。
 - `test/unit/filesystem.test.ts`：下载根、路径包含、符号链接和验证后替换防护。
 - `test/integration/download-delete-recovery.test.ts`：下载删除与恢复过程的文件系统边界。
 
