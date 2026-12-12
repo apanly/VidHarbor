@@ -184,10 +184,11 @@ function listenerNames(server: Server, event: string): string[] {
   });
 }
 
+// The release build also compiles the Go music binary from a cold cache on CI.
 beforeAll(async () => {
   await rm(join(projectRoot, 'dist'), { recursive: true, force: true });
   await execFileAsync('npm', ['run', 'build'], { cwd: projectRoot });
-});
+}, 120_000);
 
 afterEach(async () => {
   fsControl.rejectedChmodPath = undefined;
