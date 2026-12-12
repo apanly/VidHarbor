@@ -1,0 +1,130 @@
+package main
+
+import (
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guohuiyuan/music-lib/model"
+)
+
+type transportFunc func(*http.Request) (*http.Response, error)
+
+func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestProviderTransport(t *testing.T) {
+	sent := 0
+	tr := providerTransport{"kugou", transportFunc(func(r *http.Request) (*http.Response, error) {
+		sent++
+		if r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Real-IP") != "" {
+			t.Fatal("synthetic address headers were forwarded")
+		}
+		if r.URL.Scheme != "https" || r.URL.Host != "songsearch.kugou.com" {
+			t.Fatalf("unexpected destination: %s", r.URL)
+		}
+		return &http.Response{StatusCode: 200}, nil
+	})}
+	for _, host := range []string{"songsearch.kugou.com", "kugou.com.example.org", "foo.kugou.com:1234", "localhost", "a.qq.com", "user@a.kugou.com"} {
+		r, err := http.NewRequest("GET", "http://"+host, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("X-Forwarded-For", "192.0.2.1")
+		r.Header.Set("X-Real-IP", "192.0.2.1")
+		_, err = tr.RoundTrip(r)
+		if (err == nil) != (host == "songsearch.kugou.com") {
+			t.Fatalf("wrong decision for %s", host)
+		}
+	}
+	if sent != 1 {
+		t.Fatal(sent)
+	}
+}
+
+type fakeProvider struct {
+	qualities []string
+	available string
+}
+
+func (p *fakeProvider) Search(string) ([]model.Song, error) { panic("unexpected search") }
+func (p *fakeProvider) GetDownloadURLWithQuality(s *model.Song, q string) (string, error) {
+	p.qualities = append(p.qualities, q)
+	if q == p.available {
+		return "https://audio.kugou.com/file", nil
+	}
+	return "", errors.New("unavailable")
+}
+
+func TestLosslessOnly(t *testing.T) {
+	old := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = old })
+	http.DefaultTransport = transportFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Header.Get("Cookie") != "" {
+			t.Fatal("credential leaked to media request")
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("fLaCfixture"))}, nil
+	})
+	for _, tc := range []struct {
+		source, available string
+		want              []string
+		success           bool
+	}{
+		{"kugou", "hires", []string{"hires"}, true},
+		{"netease", "lossless", []string{"hires", "lossless"}, true},
+		{"kugou", "high", []string{"hires", "lossless"}, false},
+	} {
+		t.Run(tc.source+tc.available, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			p := &fakeProvider{available: tc.available}
+			err := download(p, track{Source: tc.source})
+			if (err == nil) != tc.success || !slices.Equal(tc.want, p.qualities) {
+				t.Fatalf("qualities=%v err=%v", p.qualities, err)
+			}
+			data, err := os.ReadFile("source.flac")
+			if tc.success && string(data) != "fLaCfixture" || !tc.success && !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("file=%q err=%v", data, err)
+			}
+		})
+	}
+}
+
+func TestInvalidInputs(t *testing.T) {
+	for _, args := range [][]string{
+		{"search", "other", "song"},
+		{"download", "kugou", "{}"},
+		{"download", "kugou", `{"source":"netease","id":"123"}`},
+		{"bad", "kugou", "song"},
+	} {
+		if err := run(args); err == nil {
+			t.Fatal(args)
+		}
+	}
+}
+
+func TestRejectMislabeledAudio(t *testing.T) {
+	t.Chdir(t.TempDir())
+	old := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = old })
+	http.DefaultTransport = transportFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("ID3-not-flac"))}, nil
+	})
+	if err := download(&fakeProvider{available: "lossless"}, track{Source: "kugou"}); err == nil {
+		t.Fatal("accepted MP3")
+	}
+	if _, err := os.Stat("source.flac"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("saved invalid audio")
+	}
+}
+
+func TestRemovedProvider(t *testing.T) {
+	t.Setenv("VIDHARBOR_QQ_COOKIE_FILE", "missing-file")
+	for _, download := range []bool{false, true} {
+		if _, err := client("qq", download); err == nil || err.Error() != "unknown music provider" {
+			t.Fatalf("expected unsupported source before reading credentials, got %v", err)
+		}
+	}
+}

@@ -29,7 +29,11 @@ let directPreviewKey = null;
 const labelKeys = { pending: 'status.download.pending', downloading: 'status.download.downloading', running: 'status.download.running', completed: 'status.download.completed', failed: 'status.download.failed', canceled: 'status.download.canceled', interrupted: 'status.download.interrupted', deleting: 'status.download.deleting' };
 const styles = { pending: 'text-bg-secondary', downloading: 'text-bg-primary', running: 'text-bg-primary', completed: 'text-bg-success', failed: 'text-bg-danger', canceled: 'text-bg-warning', interrupted: 'text-bg-warning', deleting: 'text-bg-secondary' };
 const platformLabels = { youtube: 'YouTube', bilibili: 'Bilibili', vimeo: 'Vimeo', twitter: 'X', facebook: 'Facebook', douyin: '抖音' };
-function platformLabel(platform) { return platform === 'weixin' ? t('platform.weixin') : (platformLabels[platform] ?? platform); }
+function platformLabel(platform) {
+  if (platform === 'music:kugou') return t('music.kugou');
+  if (platform === 'music:netease') return t('music.netease');
+  return platform === 'weixin' ? t('platform.weixin') : (platformLabels[platform] ?? platform);
+}
 const WEIXIN_VIDEO_URL_PATTERN = /^https:\/\/weixin\.qq\.com\/sph\/[A-Za-z0-9_-]+$/;
 const DEFAULT_ADVANCED_OPTIONS = Object.freeze({ mediaType: 'video', format: null, quality: null, codec: null, writeSubtitles: false, splitChapters: false, timeRangeStart: null, timeRangeEnd: null });
 const advancedControlNames = ['quality', 'codec', 'writeSubtitles', 'timeRangeStart', 'timeRangeEnd'];
@@ -171,7 +175,7 @@ function updateDownloadCard(article, previous, download) {
   const statusKey = fixedValue(labelKeys, download.status);
   setField(article, 'title', download.title);
   const thumbnail = article.querySelector('.download-card-thumbnail'); thumbnail.hidden = download.thumbnailUrl === null; if (download.thumbnailUrl !== null && thumbnail.src !== download.thumbnailUrl) thumbnail.src = download.thumbnailUrl;
-  setField(article, 'sourceType', t(download.sourceType === 'channel' ? 'downloads.source.channel' : 'downloads.source.direct'));
+  setField(article, 'sourceType', download.platform.startsWith('music:') ? 'FLAC' : t(download.sourceType === 'channel' ? 'downloads.source.channel' : 'downloads.source.direct'));
   setField(article, 'platform', platformLabel(download.platform));
   setField(article, 'progressPercent', download.progressPercent === null ? null : `${download.progressPercent}%`);
   setField(article, 'speedText', download.speedText);
@@ -257,3 +261,73 @@ form.addEventListener('change', updateDirectFormMode);
 directPreviewButton.addEventListener('click', async () => { const errorRegion = form.querySelector('[data-form-error]'); errorRegion.hidden = true; resetDirectPreview(); directPreviewButton.disabled = true; try { const payload = directPayload(); const result = await request('/api/downloads/direct/preview', 'POST', payload); renderDirectPreview(result.preview); directPreviewKey = directPayloadKey(); } catch (error) { showError(errorRegion, error); } finally { directPreviewButton.disabled = false; } });
 form.addEventListener('submit', async (event) => { event.preventDefault(); const errorRegion = form.querySelector('[data-form-error]'); errorRegion.hidden = true; const payload = directPayload(); if (directPreviewKey !== directPayloadKey()) { errorRegion.textContent = t('downloads.previewFirst'); errorRegion.hidden = false; return; } try { await request('/api/downloads/direct', 'POST', payload); directDownloadModal.hide(); form.reset(); updateDirectFormMode(); await refreshDownloads(); } catch (error) { showError(errorRegion, error); } });
 load().catch((error) => showError(pageError, error));
+
+const musicForm = document.querySelector('#music-search');
+const musicResults = document.querySelector('#music-results');
+const musicPrompt = document.querySelector('#music-prompt');
+const musicError = document.querySelector('#music-error');
+const musicModal = document.querySelector('#music-modal');
+
+function clearMusicResults() {
+  musicResults.replaceChildren(musicPrompt);
+  musicResults.scrollTop = 0;
+  musicError.hidden = true;
+}
+
+function setMusicBusy(busy) {
+  for (const control of musicModal.querySelectorAll('form input, form select, .btn')) control.disabled = busy;
+}
+
+musicModal.addEventListener('shown.bs.modal', () => musicForm.elements.query.focus());
+musicModal.addEventListener('hide.bs.modal', () => {
+  if (musicModal.contains(document.activeElement)) document.activeElement.blur();
+});
+musicForm.addEventListener('input', clearMusicResults);
+musicForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const query = musicForm.elements.query.value.trim();
+  const source = musicForm.elements.source.value;
+  clearMusicResults();
+  if (!query) return;
+  setMusicBusy(true);
+  musicResults.replaceChildren(textElement('p', 'm-auto text-secondary', t('common.loading')));
+  try {
+    const { items } = await request('/api/downloads/music/search', 'POST', { source, query });
+    musicResults.replaceChildren();
+    if (items.length === 0) musicResults.append(textElement('p', 'm-auto text-center text-secondary', t('music.empty')));
+    for (const song of items) {
+      const row = document.createElement('div');
+      row.className = 'list-group-item d-flex align-items-center justify-content-between gap-3 px-0 py-3';
+      const info = document.createElement('div');
+      info.className = 'text-break';
+      info.append(textElement('strong', 'd-block', song.name),
+        textElement('span', 'small text-secondary', [song.artist, song.album, formatDuration(song.duration)].filter(Boolean).join(' · ')));
+      const save = textElement('button', 'btn btn-sm btn-outline-primary flex-shrink-0', t('music.save'));
+      save.type = 'button';
+      save.addEventListener('click', async () => {
+        setMusicBusy(true);
+        musicError.hidden = true;
+        save.textContent = t('common.loading');
+        try {
+          await request('/api/downloads/music', 'POST', { selection: song.selection });
+          bootstrap.Modal.getInstance(musicModal).hide();
+          searchInput.value = '';
+          searchQuery = '';
+          setSelectedTab('active');
+        } catch (error) {
+          showError(musicError, error);
+        } finally {
+          save.textContent = t('music.save');
+          setMusicBusy(false);
+        }
+      });
+      row.append(info, save);
+      musicResults.append(row);
+    }
+  } catch (error) {
+    musicResults.replaceChildren();
+    showError(musicError, error);
+  } finally {
+    setMusicBusy(false);
+  }
+});

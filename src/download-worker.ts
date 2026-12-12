@@ -14,6 +14,7 @@ import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import type { DatabaseConnection } from './db/client.js';
 import { validateDownloadRoot } from './filesystem.js';
+import { downloadMusic } from './music.js';
 import { formatFailureReason } from './redaction.js';
 import type {
   DownloadQueue,
@@ -485,22 +486,24 @@ export class DownloadWorker implements DownloadQueue {
       const outputName = weixinCookieFilePath === undefined
         ? '%(id)s'
         : download.platformVideoId;
-      const reportedPath = await operations.downloadMedia({
-        url: mediaUrl,
-        outputTemplate: join(taskDirectory, `${outputName}.%(ext)s`),
-        onProgress: persistProgress,
-        ...(download.advancedOptions === undefined
-          ? {}
-          : { advancedOptions: download.advancedOptions }),
-        ...(download.proxyUrl === undefined
-          ? {}
-          : { proxyUrl: download.proxyUrl }),
-        ...(ytDlpCookieFilePath === undefined
-          ? {}
-          : { cookieFilePath: ytDlpCookieFilePath }),
-      });
+      const reportedPath = download.music
+        ? await downloadMusic(download.music, taskDirectory, operations.signal)
+        : await operations.downloadMedia({
+            url: mediaUrl,
+            outputTemplate: join(taskDirectory, `${outputName}.%(ext)s`),
+            onProgress: persistProgress,
+            ...(download.advancedOptions === undefined
+              ? {}
+              : { advancedOptions: download.advancedOptions }),
+            ...(download.proxyUrl === undefined
+              ? {}
+              : { proxyUrl: download.proxyUrl }),
+            ...(ytDlpCookieFilePath === undefined
+              ? {}
+              : { cookieFilePath: ytDlpCookieFilePath }),
+          });
       let thumbnailFilename: string | undefined;
-      if (weixinCookieFilePath === undefined) {
+      if (weixinCookieFilePath === undefined && !download.music) {
         try {
           thumbnailFilename = await tryDownloadThumbnail(
             operations,

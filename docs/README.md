@@ -2,11 +2,12 @@
 
 ## User and Operator Documentation
 
-- `../README.md`: current features, supported inputs, deployment, persistence, backup, upgrade, and operational boundaries.
+- [中文](../README.md) · [English](../README.en.md) — user guides, supported inputs, deployment, backup, upgrades and operational limits.
+- [搜索音乐](../README.md#搜索音乐) · [Music search](../README.en.md#music-search) — FLAC downloads, optional account files, Synology storage and music API requests.
 - `../SECURITY.md`: deployment trust boundary and private vulnerability reporting.
 - `../CONTRIBUTING.md`: development and pull request requirements.
 - `../CHANGELOG.md`: user-visible release history.
-- `testing/stable-docker-test-environment.md`: repeatable ARM64 Docker acceptance procedure.
+- `testing/stable-docker-test-environment.md`: repeatable Docker acceptance procedure for Linux AMD64 and ARM64.
 
 ## Code Wiki (current contract)
 

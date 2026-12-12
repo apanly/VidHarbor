@@ -6,6 +6,9 @@ All notable user-visible changes are documented here. The project follows Semant
 
 ### Added
 
+- Added music search for Kugou and NetEase Music in Downloads. The search controls stay in place while the track list scrolls. Clearing the query restores the search prompt.
+- Bundled `music-lib` in the application image. Music tasks use the existing queue, request Hi-Res or lossless FLAC, validate duration and write track tags under `/downloads/Music/`.
+- Added `POST /api/downloads/music/search` and `POST /api/downloads/music`. A signed selection identifies the exact recording returned by the search.
 - Added a fixed bilingual interface for Chinese (`zh-CN`) and English (`en`) across all 10 pages, including server-rendered content, dynamic states, errors, confirmations, accessibility labels, the System Guide, and Download Preview.
 - Added a page-level Chinese / English switcher backed by the `vidharbor_language` session Cookie. It preserves the current page across refreshes and in-app navigation; missing, cleared, or invalid values restore the Chinese default without browser-language negotiation.
 - Added automated bilingual contract coverage and isolated-browser acceptance for all 10 pages, including language selection, dynamic UI states, README sources, and localized date and number display.
@@ -30,7 +33,7 @@ All notable user-visible changes are documented here. The project follows Semant
 
 ### Security
 
-- Treat saved Cookie files as account login credentials. They persist under `/data` and are included in `/data` backups.
+- Video credentials uploaded through Authorization Management persist under `/data` and are included in its backups. Optional music credentials use separate read-only files. Anyone with service access can initiate downloads with configured accounts.
 
 ### Fixed
 

@@ -7,6 +7,7 @@ Keep changes within the documented product boundary in `README.md`. New input fo
 ## Development Environment
 
 - Node.js 24.x
+- Go 1.25 or later for the bundled music executable. The Docker build includes the toolchain.
 - npm from the pinned lockfile workflow
 - Docker and Docker Compose for container validation
 - Linux AMD64 or ARM64 for local Docker image validation; CI validates both
@@ -14,6 +15,7 @@ Keep changes within the documented product boundary in `README.md`. New input fo
 Install dependencies and run the required checks:
 
 ```sh
+(cd music && go test ./... && go vet ./...)
 npm ci
 npm test -- --run --maxWorkers=1
 npm run build
@@ -26,7 +28,7 @@ The automated test suite is offline and must not require real site credentials, 
 
 1. Keep each pull request focused on one confirmed behavior.
 2. Add tests for supported behavior and rejected non-contract inputs.
-3. Update `README.md`, `CHANGELOG.md`, and relevant documents when user-visible behavior changes.
+3. Update both `README.md` and `README.en.md`, `CHANGELOG.md` and the affected documentation for user-visible changes. The application renders both READMEs in the System Guide at startup.
 4. Do not commit SQLite files, downloads, credentials, `.env` files, generated `dist/`, or `node_modules/`.
 5. Explain the user-visible change, compatibility impact, and validation commands in the pull request description.
 

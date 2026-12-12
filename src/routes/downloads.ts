@@ -10,6 +10,7 @@ import {
   parsePage,
   parseQuery,
 } from '../http/pagination.js';
+import { musicResult, searchMusic } from '../music.js';
 import type { RuntimeCoordinator } from '../runtime.js';
 import type { CookieAuthorizationService } from '../services/cookie-authorization.js';
 import type { YtDlpTaskManager } from '../yt-dlp-task-manager.js';
@@ -17,6 +18,7 @@ import {
   cancelDownload,
   createChannelDownloads,
   createDirectDownload,
+  createMusicDownload,
   deleteDownload,
   getDownloadFile,
   getDownloadThumbnail,
@@ -401,6 +403,16 @@ export function createDownloadsRouter(
       input.targetSubdirectory,
     );
     response.status(202).json({ downloads });
+  });
+
+  router.post('/music/search', async (request, response) => {
+    const songs = await searchMusic(request.body);
+    response.json({ items: songs.map(musicResult) });
+  });
+
+  router.post('/music', async (request, response) => {
+    const download = await createMusicDownload(database, downloadsMountPath, request.body, queue);
+    response.status(202).json({ download });
   });
 
   router.post('/direct', async (request, response) => {

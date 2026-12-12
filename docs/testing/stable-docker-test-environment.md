@@ -25,7 +25,8 @@ Do not treat architectures other than `amd64` and `arm64`, multi-node Docker, Ku
 This environment validates:
 
 - Docker image builds successfully from the repository.
-- Container starts with `yt-dlp`, `ffmpeg`, SQLite, `/data`, and `/downloads` available.
+- Container starts with `yt-dlp`, `ffmpeg`, the bundled music executable, SQLite, `/data` and `/downloads` available.
+- Downloads offers Kugou and NetEase Music. The guide explains the signed selection API.
 - Runtime image contains the project `LICENSE`.
 - The home page responds successfully.
 - The read-only database page responds successfully.
@@ -36,6 +37,7 @@ This environment validates:
 This environment does not validate:
 
 - Real YouTube or Bilibili availability, rate limits, cookies, or metadata changes.
+- Real Kugou or NetEase Music search, account access or FLAC availability.
 - Real proxy connectivity.
 - Long-running production stability.
 - Host backups, monitoring, log rotation, or disk pressure.
@@ -46,6 +48,7 @@ This environment does not validate:
 Run these before Docker acceptance:
 
 ```sh
+(cd music && go test ./... && go vet ./...)
 npm test -- --run --maxWorkers=1
 npm run build
 docker version
@@ -110,6 +113,18 @@ Verify the home page:
 ```sh
 curl -fsS "http://127.0.0.1:${PORT}/" >/tmp/vidharbor-home.html
 grep -q 'VidHarbor' /tmp/vidharbor-home.html
+```
+
+Check the music entry point and documentation without contacting a music service. The image build also checks the architecture of the music executable.
+
+```sh
+docker exec "$CID" test -x /app/dist/vidharbor-music
+curl -fsS "http://127.0.0.1:${PORT}/downloads" > /tmp/vidharbor-downloads.html
+grep -q 'id="music-search"' /tmp/vidharbor-downloads.html
+grep -q 'value="kugou"' /tmp/vidharbor-downloads.html
+grep -q 'value="netease"' /tmp/vidharbor-downloads.html
+curl -fsS "http://127.0.0.1:${PORT}/guide" > /tmp/vidharbor-guide.html
+grep -q '/api/downloads/music/search' /tmp/vidharbor-guide.html
 ```
 
 Verify the read-only database page:
@@ -239,11 +254,13 @@ Do not remove unrelated running services, such as `helm`, `new-api`, `postgres`,
 
 A Docker test run passes this baseline when all of the following are true:
 
+- Go tests and `go vet` pass in `music/`.
 - `npm test -- --run --maxWorkers=1` passes.
 - `npm run build` passes.
 - `docker compose config` passes.
 - `docker compose build` produces `vidharbor:v0.2` for the host's `linux/amd64` or `linux/arm64` architecture.
-- A fresh container starts and serves `/`, `/database`, and `/api/settings`.
+- A fresh container starts and serves `/`, `/downloads`, `/guide`, `/database` and `/api/settings`.
+- The music executable is present and executable. The provider list and guide pass the offline checks.
 - Startup logs contain the required lifecycle events.
 - Settings persisted in `/data/vidharbor.db` survive container restart.
 - No unrelated Docker services were stopped or deleted during cleanup.

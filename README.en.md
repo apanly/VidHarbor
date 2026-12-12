@@ -2,9 +2,9 @@
 
 [中文](README.md) | English
 
-VidHarbor is a single-user video management tool for trusted private networks. It follows YouTube and Bilibili channels, discovers new videos, provides in-app notifications, and archives videos explicitly selected by the user to local storage.
+VidHarbor downloads videos and music for a single user on a trusted private network. Follow YouTube and Bilibili channels, submit individual video links, or search Kugou and NetEase Music. You choose what to archive.
 
-Its defining characteristics are single-user operation, no login, local storage, and user-controlled downloads.
+VidHarbor has no login or user isolation. It stores files locally by default. You can also mount a Synology share at `/downloads` in the container.
 
 The project is licensed under GNU AGPL v3.0. See `LICENSE` for the full text.
 
@@ -13,7 +13,8 @@ The project is licensed under GNU AGPL v3.0. See `LICENSE` for the full text.
 - Follow YouTube and Bilibili channels, manually synchronize historical videos, and check for new videos on a schedule.
 - Discover updates through in-app notifications. Neither historical synchronization nor subsequent checks download videos automatically.
 - Create download tasks in batches from a channel's video list, or submit a supported single-video URL directly, including WeChat Channels share links resolved through Yuanbao.
-- View download progress, failure reasons, and archive details, and cancel, retry, preview, save, or delete tasks.
+- Search for music in Downloads, select a recording and download a full FLAC file. Music and video share the same queue.
+- View task status, failure reasons and archive details. Cancel, retry, preview, save or delete tasks.
 - View the fixed download directory and configure check intervals, download concurrency, and named proxies.
 - Save one Netscape Cookie file for each of YouTube, Bilibili, X, Facebook, Douyin, and Yuanbao under Authorization Management, with upload, full replacement, and deletion support.
 - Browse current SQLite data with read-only SQL for local diagnostics and verification.
@@ -29,6 +30,10 @@ The project is licensed under GNU AGPL v3.0. See `LICENSE` for the full text.
 ### Downloads
 
 ![VidHarbor downloads](docs/screenshots/downloads.webp)
+
+### Music search results
+
+![Select a recording by artist, album and duration](docs/screenshots/music-search.webp)
 
 ### Channels
 
@@ -54,13 +59,15 @@ The project is licensed under GNU AGPL v3.0. See `LICENSE` for the full text.
 
 ## Project Boundaries
 
-VidHarbor never decides what to download automatically. Channel checks only create video records and notifications. The user must explicitly start a download after finding a video on a channel or notification page. A supported single-video URL can also be submitted directly without adding a channel.
+Channel checks create video records and notifications. Music searches return candidate tracks. Downloads start only when you submit a task.
 
 > **Deploy only on a trusted private network:** The project has no login, user isolation, or authorization system. Same-origin checks are not authentication, and the service port must never be exposed directly to the public internet.
 
 ## From Configuration to Archive
 
-1. **Complete configuration:** Confirm the read-only download root, set the global check interval and download concurrency, and create named proxies if required.
+For music or a single video, go straight to Downloads. Follow these steps for channel subscriptions.
+
+1. Open Settings, confirm the download root and set the global check interval and download concurrency.
 2. **Add a channel:** Submit a supported YouTube or Bilibili channel URL, custom name, network route, and optional channel-specific check interval.
 3. **Run the initial sync:** Manually select the most recent 1, 3, 6, or 12 months. Historical videos only enter the list; they do not create notifications or downloads.
 4. **Discover updates:** The background scheduler checks the most recent month at the configured interval. Videos not already in the database enter the channel list and create notifications.
@@ -73,7 +80,8 @@ VidHarbor never decides what to download automatically. Channel checks only crea
 | --- | --- | --- |
 | Channel subscriptions | YouTube `/channel/<id>` and `/@handle`; Bilibili `https://space.bilibili.com/<numeric-UID>` | YouTube excludes Shorts, live streams, and live replays. Bilibili includes only regular creator uploads and excludes posts, live streams, series, favorites, collection entry points, and audio. |
 | Direct downloads | Verified for public single videos or Reels from YouTube, Bilibili, X, and Facebook; public single-video Douyin URLs can be submitted; WeChat Channels share links are downloaded after Yuanbao resolution | Home pages, playlists, and collections are not expanded. A resource must resolve to exactly one entry. Login-required content needs a Cookie for the same platform. |
-| Generic HTTPS probing | Any HTTPS URL enters the existing yt-dlp single-resource probe | This does not make the site officially supported or verified. The URL must still resolve to exactly one entry and satisfy the required metadata contract. |
+| Music search | Search Kugou or NetEase Music by keyword and select individual FLAC tracks. | Search one service at a time. Availability depends on the recording, region and account permissions. |
+| Generic HTTPS probing | Other HTTPS links in the direct download form go through the yt-dlp single-resource probe. | Each link must resolve to one item with all required metadata. |
 | Bilibili | Regular videos; use `?p=<number>` to select a part in a multi-part video | The first part is selected when no part is specified. |
 | X | A specific video URL | Posts with multiple videos must include `/video/<number>`. |
 | Facebook | Public single videos and public Reels | Private, friends-only, age-restricted, and login-required content is unsupported. |
@@ -105,14 +113,68 @@ New videos usually appear after the next scheduled check completes. Discovery la
 
 ## Downloads, Success Criteria, and Files
 
-Downloads support video or audio, maximum resolution, transcoding formats, subtitles, and time ranges; WeChat Channels supports only the default options. Both probing and downloading operate on a single resource and never expand playlists.
+Direct video downloads support audio extraction, resolution limits, transcoding, subtitles and time ranges. WeChat Channels supports only the default options. Probing and downloading operate on one resource without expanding playlists.
 
 - **Success criteria:** A task succeeds once the main media file is downloaded and validated. New tasks also store the main media file size.
-- **Thumbnails:** Each task except WeChat Channels attempts to save one automatically. A missing or failed thumbnail does not affect main-media success.
-- **Directory structure:** New tasks are archived under `<downloads-mount>/<download-ID>/`. A directory may contain the main media, thumbnail, and subtitle files. WeChat Channels main media is named by the share short ID.
+- Video tasks try to save thumbnails except for WeChat Channels. Thumbnail failure does not block media archiving. Music tasks skip thumbnails.
+- Videos default to `<downloads-mount>/<download-ID>/`. If you select a subdirectory, it contains the download ID directory. WeChat Channels files use the share short ID. See Music search below for the music path.
 - **Deletion:** Deleting a completed task using the new layout removes the entire download-ID directory and its database record. Records created before the layout upgrade retain their original file paths.
 
-Downloads do not retry or resume automatically. Failed, canceled, and interrupted tasks can be retried explicitly by the user. A new submission is rejected without creating a duplicate when the same platform and video ID already has a pending, running, or completed record. The user may explicitly recreate a task after failure, cancellation, or interruption. Download records store and display the source platform. The Downloads page has fixed Completed, Active, and Failed views and opens Completed by default. Completed records show only the thumbnail, title, total duration, file size, total download time, completion time, storage path, and actions. Older records whose historical size cannot be determined reliably display `—`.
+You can manually retry failed, canceled or interrupted tasks. Downloads never retry or resume automatically. VidHarbor rejects duplicate video or track IDs on the same platform while a matching task is queued, running, completed or being deleted.
+
+Downloads opens the Completed tab by default. Active shows ongoing tasks. Failed includes canceled and interrupted tasks. Older records without a reliable file size display `—`.
+
+## Music search
+
+The image includes [music-lib](https://github.com/guohuiyuan/music-lib/tree/19777370f7e476065fb4851590b1f3e787cb3124) (AGPL-3.0). No separate go-music-dl service is required.
+
+1. Open Downloads → Find music. The empty panel prompts you to search for a song or artist.
+2. Choose Kugou or NetEase Music. Enter a song or artist and click Search.
+3. Scroll through the results with the search controls in view. Check the artist, album and duration to distinguish studio recordings from live versions.
+4. Click Download FLAC. The page switches to Active. Check Completed or Failed when the task finishes.
+
+Only save music you have permission to download and archive. Search results do not guarantee access. Availability varies by network and account.
+
+VidHarbor requests Hi-Res first, then lossless. It accepts FLAC only and never falls back to MP3. FFmpeg decodes the file to check for errors. The task fails if the duration differs from the search result by more than one second. VidHarbor copies the original audio and writes title, artist and album tags. These checks cannot establish the quality of the master recording.
+
+The default path is `/downloads/Music/<download-id>/<track-id>.flac`. Deleting a completed task also deletes its archived files.
+
+For Synology, mount a dedicated share at `/downloads`. Keep `/downloads/.vidharbor-tmp` and `Music` on the same filesystem with hard link support. Mounting only `Music` on another filesystem breaks archiving.
+
+### Optional music accounts
+
+Searches are anonymous. Downloads and retries read the selected service’s credentials from a file. The Authorization Management page handles video services separately. Each file contains the single-line Cookie header value without the `Cookie:` prefix.
+
+- Kugou uses `VIDHARBOR_KUGOU_COOKIE_FILE`.
+- NetEase Music uses `VIDHARBOR_NETEASE_COOKIE_FILE`.
+
+Anyone who can reach VidHarbor can initiate downloads with these credentials. Keep the files outside the repository, `/data` and `/downloads`. Never commit them.
+
+For Kugou, add this configuration to `compose.override.yaml` next to `compose.yaml`. Replace `source` with the absolute path of an existing host file. The container’s `node` user must have read access.
+
+```yaml
+services:
+  app:
+    environment:
+      VIDHARBOR_KUGOU_COOKIE_FILE: /run/secrets/kugou.cookie
+    volumes:
+      - type: bind
+        source: /srv/vidharbor-secrets/kugou.cookie
+        target: /run/secrets/kugou.cookie
+        read_only: true
+        bind:
+          create_host_path: false
+```
+
+Validate with `docker compose config --quiet`. Once active tasks finish, run `docker compose up -d`. For NetEase Music, use its own file and the corresponding environment variable.
+
+### Music API
+
+Both POST requests require an `Origin` matching the service and `Content-Type: application/json`. Supported source values are `kugou` and `netease`.
+
+- `POST /api/downloads/music/search` accepts `{"source":"kugou","query":"song artist"}`. Provide a nonblank query of up to 120 characters. Response `items` include `source`, `id`, `name`, `artist`, `album`, `duration` in seconds and `selection`.
+- `POST /api/downloads/music` accepts only `{"selection":"signed value from the chosen result"}`. Pass the exact `selection` value. Unsubmitted selections expire on restart. Search again to get a new value.
+- HTTP 202 confirms queuing. Use `download.id` to poll `GET /api/downloads/<download-id>`. Once `download.status` is `completed`, fetch the file at `GET /api/downloads/<download-id>/file`.
 
 ## Interface Language
 
@@ -127,7 +189,7 @@ Dates and human-readable numbers follow the current interface language, while ti
 | Page | Purpose |
 | --- | --- |
 | Overview | View every channel with updates from its latest check, notification and download summaries, all active yt-dlp tasks, and the 30 most recent finished tasks. |
-| Downloads | Create a single-video download; view completed, active, and failed tasks separately; and cancel, retry, preview, save, or permanently delete files. |
+| Downloads | Search for music or submit a single video. Filter tasks by status and cancel, retry, preview, save or permanently delete files. |
 | Channels | Add and configure YouTube or Bilibili channels, and trigger the initial sync, check now, pause, resume, or delete actions. |
 | Channel Details | Filter and select videos for download; view current download state, file size, completion time, failure reason, and file actions; and inspect initial-sync and subsequent-check records. |
 | Notifications | View new videos found by subsequent checks, open the original video or channel, and mark one or all notifications as read. |
@@ -160,7 +222,7 @@ docker compose ps
 
 ### Local Development
 
-Local development requires the source code and builds an image using pinned Node.js, yt-dlp, FFmpeg, and system package versions. Run `docker compose up --build -d` again after changing code. Before committing, also complete the checks under Local Verification.
+The development image pins Node.js, Go, music-lib, yt-dlp, FFmpeg and system packages. If the published image lacks Find music, run `docker compose up --build -d` from a source checkout that includes music search.
 
 ```sh
 git clone https://github.com/apanly/VidHarbor.git
@@ -173,7 +235,7 @@ By default, Compose listens only on `127.0.0.1:3002`; open `http://localhost:300
 
 To allow access from other devices on a trusted LAN, explicitly change the port mapping in `compose.yaml` to `"3002:3000"` and restrict sources with the host firewall. Never map the port to the public internet.
 
-First-use sequence:
+For music only, open `http://localhost:3002/downloads`. For your first channel subscription, follow these steps.
 
 1. Start the service and confirm that the container is healthy.
 2. Confirm the read-only download root under Settings, then set the global check interval and download concurrency.
@@ -239,12 +301,14 @@ Database migrations run automatically at startup. The project does not guarantee
 
 ## Failure Handling
 
-- A failed channel check records its failure reason. It is never presented as No Updates and does not block other channels.
+- If music search returns no matches, try a different keyword or service. A `MUSIC_SEARCH_FAILED` response means the request failed. Try again later.
+- If a music download fails, check availability of the full lossless recording, account access and read permissions on the mounted credential file.
+- A failed channel check records the reason and leaves other channels unaffected.
 - A failed named proxy never switches automatically to direct mode; direct mode never searches for a proxy.
 - A failed download does not affect other tasks or overwrite an existing archive directory or file.
 - After a service restart, unfinished downloads are marked Interrupted, while unfinished initial syncs and channel checks are marked Failed. None retry automatically.
 - If a file is missing or deletion fails, the database record is retained and an explicit error is returned, avoiding a deleted record with unknown file state.
-- A full disk, lost mount, existing target, zero-byte output, out-of-bounds path, or non-zero yt-dlp/FFmpeg exit makes the corresponding task fail explicitly.
+- Check task details for disk space, permission, archive path or media validation errors. Verify the NAS mount before use. A writable local directory alone cannot confirm that files reach the NAS.
 
 Currently unavailable: automatic downloads, automatic retries, external push notifications, notification deletion, channel URL changes, remote Cookie validity checks, proxy pools, automatic proxy selection, and secure public-internet access.
 
@@ -252,7 +316,10 @@ Currently unavailable: automatic downloads, automatic retries, external push not
 
 The default tests are fully offline. They use temporary SQLite databases, temporary download directories, and fake yt-dlp/FFmpeg executables. They never access the public internet or use real proxy credentials.
 
+Native builds require Node.js 24 and Go 1.25 or later. Docker builds include the Go toolchain.
+
 ```sh
+(cd music && go test ./...)
 npm ci
 npm test -- --run --maxWorkers=1
 npm run build

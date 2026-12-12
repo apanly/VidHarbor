@@ -10,6 +10,7 @@ import {
   validateDownloadRoot,
   validateTargetSubdirectory,
 } from '../filesystem.js';
+import { parseMusicJob, selectedTrack, songPage, type MusicTrack } from '../music.js';
 import type { YtDlpTaskManager } from '../yt-dlp-task-manager.js';
 import {
   isWeixinVideoHost,
@@ -49,6 +50,7 @@ export interface QueuedDownload {
   readonly proxyUrl?: string;
   readonly cookieFilePath?: string;
   readonly weixinCookieFilePath?: string;
+  readonly music?: MusicTrack;
   readonly advancedOptions?: DownloadAdvancedOptions;
   readonly targetSubdirectory?: string;
 }
@@ -127,6 +129,7 @@ interface PreparedDownload {
   readonly proxyUrl?: string;
   readonly cookieFilePath?: string;
   readonly weixinCookieFilePath?: string;
+  readonly music?: MusicTrack;
   readonly advancedOptions: DownloadAdvancedOptions | null;
   readonly targetSubdirectory: string | null;
   readonly downloadRoot: string;
@@ -181,10 +184,10 @@ function validateDownloadId(downloadId: number): void {
   }
 }
 
-function parseAdvancedOptionsJson(value: string | null): DownloadAdvancedOptions | undefined {
+function parseStoredOptions(value: string | null): unknown {
   if (value === null) return undefined;
   try {
-    return JSON.parse(value) as DownloadAdvancedOptions;
+    return JSON.parse(value);
   } catch {
     throw persistenceError();
   }
@@ -517,7 +520,7 @@ function assertNoExistingDownload(
     if (existingId !== undefined) {
       throw new BusinessError(
         'DOWNLOAD_ALREADY_EXISTS',
-        'a download for this video already exists',
+        platform.startsWith('music:') ? 'a download for this song already exists' : 'a download for this video already exists',
       );
     }
   } catch (error) {
@@ -606,6 +609,7 @@ function insertDownloads(
     );
     const downloads = prepared.map((value) => {
       assertNoExistingDownload(database, value.platform, value.platformVideoId);
+      const options = value.music ?? value.advancedOptions;
       const result = statement.run(
         value.sourceType,
         value.channelId,
@@ -620,7 +624,7 @@ function insertDownloads(
         value.proxyName,
         value.proxyUrl ?? null,
         value.targetSubdirectory,
-        value.advancedOptions === null ? null : JSON.stringify(value.advancedOptions),
+        options === null ? null : JSON.stringify(options),
         createdAt,
       );
       return toDownload(Number(result.lastInsertRowid), value, createdAt);
@@ -690,6 +694,7 @@ function enqueueDownloads(
       ...(value.weixinCookieFilePath === undefined
         ? {}
         : { weixinCookieFilePath: value.weixinCookieFilePath }),
+      ...(value.music ? { music: value.music } : {}),
       ...(value.advancedOptions === null
         ? {}
         : { advancedOptions: value.advancedOptions }),
@@ -862,8 +867,44 @@ export async function createDirectDownload(
     targetSubdirectory: probe.input.targetSubdirectory,
     downloadRoot,
   };
-  const createdAt = now.toISOString();
-  const download = insertDownloads(database, [prepared], createdAt)[0];
+  return enqueueSingle(database, prepared, downloadsMountPath, queue, now);
+}
+
+export async function createMusicDownload(
+  database: DatabaseConnection,
+  downloadsMountPath: string,
+  input: unknown,
+  queue: DownloadQueue,
+): Promise<Download> {
+  const music = selectedTrack(input);
+  const downloadRoot = await validateDownloadRoot(downloadsMountPath, downloadsMountPath);
+  return enqueueSingle(database, {
+    sourceType: 'direct',
+    channelId: null,
+    videoId: null,
+    sourceUrl: songPage(music),
+    platform: 'music:' + music.source,
+    platformVideoId: music.id,
+    title: music.artist + ' - ' + music.name,
+    durationSeconds: music.duration,
+    publishedDate: null,
+    networkMode: 'direct',
+    proxyName: null,
+    advancedOptions: null,
+    music,
+    targetSubdirectory: 'Music',
+    downloadRoot,
+  }, downloadsMountPath, queue, new Date());
+}
+
+function enqueueSingle(
+  database: DatabaseConnection,
+  prepared: PreparedDownload,
+  downloadsMountPath: string,
+  queue: DownloadQueue,
+  now: Date,
+): Download {
+  const download = insertDownloads(database, [prepared], now.toISOString())[0];
   if (download === undefined) {
     throw persistenceError();
   }
@@ -1353,6 +1394,9 @@ export async function retryDownload(
     const cookieFilePath = row.platform === 'weixin'
       ? undefined
       : await findRetryCookieFilePath(row, cookieAuthorizationService);
+    const options = parseStoredOptions(row.advanced_options_json);
+    const music = row.platform.startsWith('music:') ? parseMusicJob(row.platform, options) : undefined;
+    if (music) assertNoExistingDownload(database, row.platform, row.platform_video_id);
     const updated = database
       .prepare(
         `UPDATE downloads
@@ -1385,12 +1429,9 @@ export async function retryDownload(
         ? {}
         : { targetSubdirectory: row.target_subdirectory }),
     };
-    const advancedOptions = parseAdvancedOptionsJson(row.advanced_options_json);
-    queue.enqueue(
-      advancedOptions === undefined
-        ? retryJob
-        : { ...retryJob, advancedOptions },
-    );
+    if (music) queue.enqueue({ ...retryJob, music });
+    else if (options === undefined) queue.enqueue(retryJob);
+    else queue.enqueue({ ...retryJob, advancedOptions: options as DownloadAdvancedOptions });
   } catch (error) {
     if (error instanceof BusinessError) throw error;
     throw persistenceError();

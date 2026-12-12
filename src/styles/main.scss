@@ -525,6 +525,24 @@ body {
   min-width: 0;
 }
 
+#music-modal .modal-content {
+  height: min(90dvh, 60rem);
+}
+
+#music-results {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#music-results .list-group-item {
+  flex-shrink: 0;
+}
+
+#music-prompt svg {
+  color: #94a3b8;
+}
+
 .direct-download-form .modal-body {
   background: #f7f9fc;
 }

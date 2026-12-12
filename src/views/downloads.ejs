@@ -5,7 +5,10 @@
           <h1><%= t('page.downloads.title') %></h1>
           <p class="download-page-summary"><%= t('downloads.summary') %></p>
         </div>
-        <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#direct-download-modal"><%= t('downloads.create') %></button>
+        <div class="d-flex flex-shrink-0 gap-2">
+          <button class="btn btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#music-modal"><%= t('music.title') %></button>
+          <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#direct-download-modal"><%= t('downloads.create') %></button>
+        </div>
       </div>
       <section class="download-workspace">
         <div id="page-error" class="alert alert-danger" hidden></div>
@@ -29,6 +32,41 @@
         <div id="download-list" class="download-list d-grid gap-3 mt-3" aria-live="polite"></div>
         <nav id="download-pagination" class="list-pagination" aria-label="<%= t('page.downloads.title') %>" hidden></nav>
       </section>
+      <div class="modal fade" id="music-modal" data-bs-backdrop="static" tabindex="-1" aria-labelledby="music-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 class="modal-title h5" id="music-title"><%= t('music.title') %></h2>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= t('common.close') %>"></button>
+            </div>
+            <div class="modal-body d-flex flex-column overflow-hidden">
+              <form id="music-search" class="row g-2 flex-shrink-0">
+                <div class="col-12 col-sm-3">
+                  <select name="source" class="form-select" aria-label="<%= t('music.provider') %>">
+                    <option value="kugou"><%= t('music.kugou') %></option>
+                    <option value="netease"><%= t('music.netease') %></option>
+                  </select>
+                </div>
+                <div class="col">
+                  <input type="search" name="query" class="form-control" required maxlength="120" placeholder="<%= t('music.query') %>" aria-label="<%= t('music.query') %>">
+                </div>
+                <div class="col-auto"><button type="submit" class="btn btn-primary"><%= t('music.search') %></button></div>
+              </form>
+              <p class="form-text mt-2 mb-0 flex-shrink-0"><%= t('music.help') %></p>
+              <div id="music-error" class="alert alert-danger mt-3 mb-0 flex-shrink-0" role="alert" hidden></div>
+              <div id="music-results" class="list-group list-group-flush flex-grow-1 mt-3 border-top" aria-live="polite">
+                <div id="music-prompt" class="m-auto text-center text-secondary">
+                  <svg class="d-block mx-auto mb-3" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="10" cy="10" r="7"/>
+                    <path d="m15 15 6 6"/>
+                  </svg>
+                  <%= t('music.prompt') %>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="modal fade" id="direct-download-modal" tabindex="-1" aria-labelledby="direct-download-title" aria-hidden="true" data-bs-backdrop="static">
         <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
           <form id="direct-download-form" class="modal-content form-stack direct-download-form">

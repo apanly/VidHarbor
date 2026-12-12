@@ -1,3 +1,11 @@
+FROM --platform=$BUILDPLATFORM golang:1.26-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS music
+WORKDIR /music
+COPY music/go.mod music/go.sum ./
+RUN go mod download
+COPY music/main.go ./
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -mod=readonly -trimpath -o /vidharbor-music .
+
 FROM node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS yt-dlp
 
 ARG TARGETARCH
@@ -59,7 +67,7 @@ COPY README.en.md ./
 COPY LICENSE ./
 COPY src ./src
 
-RUN npm run build \
+RUN npm run build:web \
     && native_module="$(find node_modules/better-sqlite3 -name better_sqlite3.node -print -quit)" \
     && test -n "$native_module" \
     && architecture="$(dpkg --print-architecture)" \
@@ -97,6 +105,7 @@ WORKDIR /app
 
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=music /vidharbor-music ./dist/vidharbor-music
 COPY --from=build --chown=node:node /app/README.md ./README.md
 COPY --from=build --chown=node:node /app/README.en.md ./README.en.md
 COPY --from=build --chown=node:node /app/LICENSE ./LICENSE
@@ -111,6 +120,7 @@ RUN test "$(yt-dlp --version)" = "2026.07.04" \
         *) echo "unsupported architecture: $architecture" >&2; exit 1 ;; \
     esac \
     && file /usr/local/bin/yt-dlp | grep -q "$file_pattern" \
+    && file ./dist/vidharbor-music | grep -q "$file_pattern" \
     && file "$native_module" | grep -q "$file_pattern" \
     && mkdir -p /data /downloads \
     && chown node:node /data /downloads

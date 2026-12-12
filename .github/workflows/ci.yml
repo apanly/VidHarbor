@@ -27,6 +27,11 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: music/go.mod
+          cache-dependency-path: music/go.sum
+      - run: cd music && go test ./...
       - run: npm ci
       - run: npm test -- --run --maxWorkers=1
       - run: npm run build
