@@ -881,6 +881,16 @@ describe('server-rendered pages', () => {
     const dockerfile = await readFile(join(process.cwd(), 'Dockerfile'), 'utf8');
 
     expect(html).toContain('只能部署在可信内网');
+    expect(html).toContain('<h2>开放 API 与第三方集成</h2>');
+    expect(englishHtml).toContain('<h2>HTTP API and third-party integrations</h2>');
+    for (const guide of [html, englishHtml]) {
+      expect(guide).toContain('/api/downloads/direct/preview');
+      expect(guide).toContain('<code>POST /api/downloads/music/search</code>');
+      expect(guide).toContain('<code>GET /api/downloads/:id/media</code>');
+      expect(guide).toContain('<code>GET /api/downloads/:id/file</code>');
+      expect(guide).toContain('<code>/vidharbor/mcp</code>');
+      expect(guide).not.toContain('/vidharbor/videos/');
+    }
     expect(html).toContain('最近 1、3、6 或 12 个月');
     expect(html).toContain('固定为检查开始时间之前最近 1 个自然月');
     expect(html).toContain('YouTube、Bilibili、X');

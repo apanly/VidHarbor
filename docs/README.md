@@ -3,7 +3,9 @@
 ## User and Operator Documentation
 
 - [中文](../README.md) · [English](../README.en.md) — user guides, supported inputs, deployment, backup, upgrades and operational limits.
-- [搜索音乐](../README.md#搜索音乐) · [Music search](../README.en.md#music-search) — FLAC downloads, optional account files, Synology storage and music API requests.
+- [搜索音乐](../README.md#搜索音乐) · [Music search](../README.en.md#music-search) — FLAC downloads, optional account files and Synology storage.
+- [开放 API 与第三方集成](../README.md#开放-api-与第三方集成) · [HTTP API and third-party integrations](../README.en.md#http-api-and-third-party-integrations) — requests, task status, media files and an MCP gateway example.
+- [本地打包与发布 Docker 镜像](release.md) — manual Buildx releases to GHCR, verification, NAS upgrades and rollback.
 - `../SECURITY.md`: deployment trust boundary and private vulnerability reporting.
 - `../CONTRIBUTING.md`: development and pull request requirements.
 - `../CHANGELOG.md`: user-visible release history.

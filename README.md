@@ -190,13 +190,73 @@ services:
 
 执行 `docker compose config --quiet` 检查配置。等待活动任务结束后执行 `docker compose up -d`。网易云音乐使用独立文件和对应的环境变量。
 
-### 音乐接口
+## 开放 API 与第三方集成
 
-两个 POST 请求都需要与服务地址一致的 `Origin` 和 `Content-Type: application/json`。平台值为 `kugou` 或 `netease`。
+VidHarbor 提供 HTTP API。脚本、应用和自动化服务都可以直接调用，无需安装 MCP 网关。下面介绍视频和音乐下载的常用接口。
 
-- `POST /api/downloads/music/search` 接收 `{"source":"kugou","query":"歌名 歌手"}`。关键词不能为空，最多 120 个字符。响应的 `items` 包含 `source`、`id`、`name`、`artist`、`album`、`duration`（秒）和 `selection`。
-- `POST /api/downloads/music` 只接收 `{"selection":"所选结果的签名值"}`。原样传入该项的 `selection`。服务重启后，未提交的选择失效，请重新搜索。
-- HTTP 202 表示任务入队。使用响应中的 `download.id` 请求 `GET /api/downloads/<下载ID>`。当 `download.status` 为 `completed` 时，可以通过 `GET /api/downloads/<下载ID>/file` 获取文件。
+**仅限可信内网。** VidHarbor 没有内置身份认证。本文的 POST 请求都需要 `Content-Type: application/json`，以及与服务端收到的协议、主机和端口一致的 `Origin`。同源校验不能替代访问控制。
+
+### 检查连接
+
+默认 Compose 地址为 `http://127.0.0.1:3002`。按实际部署修改 `base`，末尾不加斜杠。以下命令只读取第一页已完成的任务。
+
+```sh
+base=http://127.0.0.1:3002
+curl -sS "$base/api/downloads?page=1&tab=completed"
+```
+
+### 解析和下载视频
+
+将示例 `url` 替换成受支持的单视频 HTTPS 链接。预览和提交使用相同的请求结构，请保留值为 `null` 的字段。`proxyId` 为 `"auto"` 时按域名选择网络路径，为 `null` 时直连，正整数指定代理。
+
+```sh
+video='{
+  "url": "https://media.example/videos/generic-123456789",
+  "proxyId": "auto",
+  "targetSubdirectory": null,
+  "advancedOptions": {
+    "mediaType": "video", "format": null, "quality": null, "codec": null,
+    "writeSubtitles": false, "splitChapters": false,
+    "timeRangeStart": null, "timeRangeEnd": null
+  }
+}'
+curl -sS -H "Origin: $base" -H "Content-Type: application/json" \
+  --data "$video" "$base/api/downloads/direct/preview"
+```
+
+预览只返回元数据。核对 `preview.title`、`preview.platform` 和 `preview.durationSeconds`（秒，未知时为 `null`）。用户确认后再执行以下命令，创建下载任务。
+
+```sh
+curl -sS -H "Origin: $base" -H "Content-Type: application/json" \
+  --data "$video" "$base/api/downloads/direct"
+```
+
+### 搜索和下载音乐
+
+1. 向 `POST /api/downloads/music/search` 发送 `{"source":"kugou","query":"歌名 歌手"}`。来源可选酷狗 `kugou` 或网易云 `netease`。关键词不能为空，最多 120 个字符。
+2. 从响应的 `items` 中选择版本。每项包含 `source`、`id`、`name`、`artist`、`album`、`duration`（秒）和 `selection`。
+3. 向 `POST /api/downloads/music` 只发送 `{"selection":"所选结果的签名值"}`。原样传入该项的 `selection`。服务重启后，未提交的选择失效，请重新搜索。
+
+### 查询任务和获取文件
+
+视频和音乐提交成功时返回 HTTP 202。此时任务刚入队。将下表的 `:id` 换成响应中的 `download.id`，例如 `GET /api/downloads/25`。
+
+| 请求 | 用法 |
+| --- | --- |
+| `GET /api/downloads` | 返回 `items`、`pagination` 和 `statusCounts`。可用 `page` 翻页、`q` 搜索任务标题、`tab` 筛选 `active`、`completed` 或 `failed`。省略 `tab` 查看全部。 |
+| `GET /api/downloads/:id` | 读取 `download.status`、`download.progressPercent` 和 `download.failureReason`。状态为 `completed` 才表示下载完成。 |
+| `POST /api/downloads/:id/cancel` | 发送 `{}` 取消任务。成功返回 HTTP 204。 |
+| `POST /api/downloads/:id/retry` | 发送 `{}` 重试失败、取消或中断的任务。成功返回 HTTP 202。 |
+| `GET /api/downloads/:id/media` | 在线播放已完成的媒体。 |
+| `GET /api/downloads/:id/file` | 以附件方式下载原文件。 |
+
+`outputPath` 是服务器文件路径。客户端应使用 `/media` 或 `/file` 获取文件。两个接口都支持单段 `Range` 请求，例如 `Range: bytes=0-1023`。有效范围返回 HTTP 206，无法满足时返回 HTTP 416。
+
+请求失败时读取 `error.code` 和 `error.message`。例如，重复提交会返回 HTTP 409 和 `DOWNLOAD_ALREADY_EXISTS`。文件不可用时返回 HTTP 404 和 `DOWNLOAD_FILE_UNAVAILABLE`。
+
+### 第三方接入示例 · MCP
+
+支持 MCP 的客户端可以通过独立网关调用上述 API。例如，`family-mcp` 通过 Streamable HTTP 提供 `/vidharbor/mcp` 端点。客户端用网关管理员提供的凭据连接，通过 `tools/list` 查看工具。网关将 `preview_video` 映射到视频预览接口，将 `download_video` 映射到视频提交接口。操作确认和用户授权由接入方负责。VidHarbor 镜像不包含 MCP 网关。
 
 ## 界面语言
 
@@ -359,6 +419,7 @@ npm run build
 
 ## 项目文档
 
+- [本地打包与发布 Docker 镜像](https://github.com/apanly/VidHarbor/blob/main/docs/release.md)。推送代码只运行检查，不会更新 GHCR 的 `latest`。
 - 文档索引：`docs/README.md`
 - 贡献指南：`CONTRIBUTING.md`
 - 安全策略：`SECURITY.md`

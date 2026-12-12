@@ -190,13 +190,73 @@ services:
 
 Validate with `docker compose config --quiet`. Once active tasks finish, run `docker compose up -d`. For NetEase Music, use its own file and the corresponding environment variable.
 
-### Music API
+## HTTP API and third-party integrations
 
-Both POST requests require an `Origin` matching the service and `Content-Type: application/json`. Supported source values are `kugou` and `netease`.
+Scripts, applications and automation services can call VidHarbor's HTTP API directly without an MCP gateway. This section covers the main video and music download endpoints.
 
-- `POST /api/downloads/music/search` accepts `{"source":"kugou","query":"song artist"}`. Provide a nonblank query of up to 120 characters. Response `items` include `source`, `id`, `name`, `artist`, `album`, `duration` in seconds and `selection`.
-- `POST /api/downloads/music` accepts only `{"selection":"signed value from the chosen result"}`. Pass the exact `selection` value. Unsubmitted selections expire on restart. Search again to get a new value.
-- HTTP 202 confirms queuing. Use `download.id` to poll `GET /api/downloads/<download-id>`. Once `download.status` is `completed`, fetch the file at `GET /api/downloads/<download-id>/file`.
+**Use a trusted private network.** VidHarbor has no built-in authentication. Every POST request below requires `Content-Type: application/json` and an `Origin` matching the scheme, host and port received by the service. Same-origin checks do not authenticate callers.
+
+### Check the connection
+
+The default Compose address is `http://127.0.0.1:3002`. Adjust `base` for your deployment and omit the trailing slash. This read-only example retrieves the first page of completed tasks.
+
+```sh
+base=http://127.0.0.1:3002
+curl -sS "$base/api/downloads?page=1&tab=completed"
+```
+
+### Preview and download a video
+
+Replace the example `url` with a supported single-video HTTPS URL. Preview and submission use the same request structure. Keep fields with `null` values. For `proxyId`, use `"auto"` for domain routing, `null` for a direct connection or a positive integer to select a proxy.
+
+```sh
+video='{
+  "url": "https://media.example/videos/generic-123456789",
+  "proxyId": "auto",
+  "targetSubdirectory": null,
+  "advancedOptions": {
+    "mediaType": "video", "format": null, "quality": null, "codec": null,
+    "writeSubtitles": false, "splitChapters": false,
+    "timeRangeStart": null, "timeRangeEnd": null
+  }
+}'
+curl -sS -H "Origin: $base" -H "Content-Type: application/json" \
+  --data "$video" "$base/api/downloads/direct/preview"
+```
+
+The preview returns metadata without creating a download. Check `preview.title`, `preview.platform` and `preview.durationSeconds` (seconds or `null` if unknown). After user confirmation, run the following command to queue the download.
+
+```sh
+curl -sS -H "Origin: $base" -H "Content-Type: application/json" \
+  --data "$video" "$base/api/downloads/direct"
+```
+
+### Search for and download music
+
+1. Send `{"source":"kugou","query":"song artist"}` to `POST /api/downloads/music/search`. Choose `kugou` or `netease` and provide a nonblank query of up to 120 characters.
+2. Choose a recording from the response's `items`. Each item includes `source`, `id`, `name`, `artist`, `album`, `duration` in seconds and `selection`.
+3. Send only `{"selection":"signed value from the chosen result"}` to `POST /api/downloads/music`. Pass the exact `selection` value. Unsubmitted selections expire on restart. Search again to obtain a new one.
+
+### Check tasks and retrieve files
+
+HTTP 202 confirms that a video or music download entered the queue. Replace `:id` below with the returned `download.id`, for example `GET /api/downloads/25`.
+
+| Request | Usage |
+| --- | --- |
+| `GET /api/downloads` | Returns `items`, `pagination` and `statusCounts`. Use `page` for pagination, `q` to search task titles and `tab` to filter by `active`, `completed` or `failed`. Omit `tab` to see all tasks. |
+| `GET /api/downloads/:id` | Read `download.status`, `download.progressPercent` and `download.failureReason`. Only `completed` indicates success. |
+| `POST /api/downloads/:id/cancel` | Send `{}` to cancel. Success returns HTTP 204. |
+| `POST /api/downloads/:id/retry` | Send `{}` to retry a failed, canceled or interrupted task. Success returns HTTP 202. |
+| `GET /api/downloads/:id/media` | Play completed media inline. |
+| `GET /api/downloads/:id/file` | Download the original file as an attachment. |
+
+`outputPath` refers to a server path. Clients retrieve files through `/media` or `/file`. Both support single byte ranges such as `Range: bytes=0-1023`. A valid range returns HTTP 206. An unsatisfiable range returns HTTP 416.
+
+Read `error.code` and `error.message` on failure. Duplicate submissions return HTTP 409 with `DOWNLOAD_ALREADY_EXISTS`. Unavailable files return HTTP 404 with `DOWNLOAD_FILE_UNAVAILABLE`.
+
+### Integration example · MCP
+
+MCP clients can access the API through a separate gateway. For example, `family-mcp` exposes `/vidharbor/mcp` over Streamable HTTP. Clients authenticate with gateway credentials and use `tools/list` to discover tools. The gateway maps `preview_video` to the preview endpoint and `download_video` to the submission endpoint. The integration handles user access and confirmation. The VidHarbor image does not include an MCP gateway.
 
 ## Interface Language
 
@@ -359,6 +419,7 @@ Real-site smoke tests are not part of the default test suite. Before upgrading p
 
 ## Project Documentation
 
+- [Build and publish Docker images locally (Chinese)](https://github.com/apanly/VidHarbor/blob/main/docs/release.md). Pushing source changes does not update the GHCR `latest` tag.
 - Documentation index: `docs/README.md`
 - Contributing guide: `CONTRIBUTING.md`
 - Security policy: `SECURITY.md`

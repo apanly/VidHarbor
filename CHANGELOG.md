@@ -6,6 +6,8 @@ All notable user-visible changes are documented here. The project follows Semant
 
 ### Added
 
+- Documented the HTTP download API in both System Guide languages, with curl examples, file access and an optional MCP gateway integration.
+
 - Added domain routing for single-video previews and downloads. Schema 10 stores groups of domains with an optional proxy ID. Explicit direct and proxy selections override automatic routing.
 
 - Set `MUSIC_MOUNT_PATH` to archive new songs under `YYYYMM/Artist - Title.flac`. The default location for existing tasks is unchanged. Schema version 9 records monthly archives and file identity for deletion checks.
@@ -24,6 +26,8 @@ All notable user-visible changes are documented here. The project follows Semant
 - Documented the unreleased download-delete state machine and direct-download field contract in `docs/designs/unreleased/download-delete-and-direct-options.md`.
 
 ### Changed
+
+- Moved multi-platform Docker image releases to a [manual local process](docs/release.md). GitHub Actions retains tests and build checks without package write access.
 
 - Localized dates and human-readable numbers with the selected interface language while keeping routes, API requests and responses, status values, database schema and data, and all existing business workflows unchanged.
 - Replaced the bare empty channel message with a guided first-channel action.
