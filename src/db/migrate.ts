@@ -18,6 +18,7 @@ const MIGRATIONS = [
   readFileSync(new URL('./migrations/007-channel-cookie-authorization.sql', import.meta.url), 'utf8'),
   readFileSync(new URL('./migrations/008-download-deleting-status.sql', import.meta.url), 'utf8'),
   readFileSync(new URL('./migrations/009-monthly-music.sql', import.meta.url), 'utf8'),
+  readFileSync(new URL('./migrations/010-proxy-rules.sql', import.meta.url), 'utf8'),
 ] as const;
 
 function schemaEntries(database: DatabaseConnection): SchemaEntry[] {

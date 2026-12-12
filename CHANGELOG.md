@@ -6,6 +6,8 @@ All notable user-visible changes are documented here. The project follows Semant
 
 ### Added
 
+- Added domain routing for single-video previews and downloads. Schema 10 stores groups of domains with an optional proxy ID. Explicit direct and proxy selections override automatic routing.
+
 - Set `MUSIC_MOUNT_PATH` to archive new songs under `YYYYMM/Artist - Title.flac`. The default location for existing tasks is unchanged. Schema version 9 records monthly archives and file identity for deletion checks.
 
 - Added music search for Kugou and NetEase Music in Downloads. The search controls stay in place while the track list scrolls. Clearing the query restores the search prompt.

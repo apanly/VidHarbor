@@ -141,7 +141,7 @@ The default path is `/downloads/Music/<download-id>/<track-id>.flac`. Deleting a
 
 ### Separate music library on Synology (optional)
 
-Merge these entries into the existing service. Keep both `/data` and `/downloads`. Verify the volume number and grant the container user read and write access. Stop the service and back up the database and media before upgrading to schema version 9.
+Merge these entries into the existing service. Keep both `/data` and `/downloads`. Verify the volume number and grant the container user read and write access. Stop the service and back up the database and media before upgrading to schema version 10.
 
 ```yaml
 services:
@@ -267,7 +267,15 @@ For music only, open `http://localhost:3002/downloads`. For your first channel s
 6. Manually select 1, 3, 6, or 12 months for the initial sync.
 7. Select videos from a notification or channel page for subsequent downloads, or submit a single-video URL on the Downloads page.
 
-Direct mode never switches automatically to a proxy, and a failed named proxy never falls back to a direct connection. Cookies are used by channel sync, checks, and channel video downloads that explicitly select same-platform authorization, and are applied automatically to direct-download metadata probing and media downloading when the URL belongs to a configured platform. The project does not provide automatic proxy selection or proxy pools.
+### Single video routing
+
+In Settings, open Single video routing and add a rule. Enter one domain per line, for example `x.com` and `twitter.com`. Choose an existing proxy or Direct. Omit protocols, ports, paths and wildcards. Each domain can appear only once. Rules reference proxy IDs and survive renames. Reassign or remove rules before deleting their proxy.
+
+Automatic mode matches the original URL host and its subdomains. The most specific rule wins. Unmatched links connect directly. For example, route `example.com` through a proxy and set `media.example.com` to Direct.
+
+For preview and submission, set `proxyId` to `"auto"` for automatic routing, `null` for Direct or a positive integer for a specific proxy. Preview shows the current route. Submission probes again with current rules. Queued downloads and retries keep the route selected at submission. Channel and music searches are unchanged.
+
+Direct mode never switches automatically to a proxy, and a failed named proxy never falls back to a direct connection. Cookies are used by channel sync, checks, and channel video downloads that explicitly select same-platform authorization, and are applied automatically to direct-download metadata probing and media downloading when the URL belongs to a configured platform.
 
 ## Data and Operations
 
@@ -332,7 +340,7 @@ Database migrations run automatically at startup. The project does not guarantee
 - If a file is missing or deletion fails, the database record is retained and an explicit error is returned, avoiding a deleted record with unknown file state.
 - Check task details for disk space, permission, archive path or media validation errors. Verify the NAS mount before use. A writable local directory alone cannot confirm that files reach the NAS.
 
-Currently unavailable: automatic downloads, automatic retries, external push notifications, notification deletion, channel URL changes, remote Cookie validity checks, proxy pools, automatic proxy selection, and secure public-internet access.
+Currently unavailable: automatic downloads, automatic retries, external push notifications, notification deletion, channel URL changes, remote Cookie validity checks, proxy pools, and secure public-internet access.
 
 ## Local Verification
 

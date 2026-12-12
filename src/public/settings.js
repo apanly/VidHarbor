@@ -38,8 +38,72 @@ function openProxyEditModal(proxy) {
   clearError(proxyForm);
   proxyModal.show();
 }
+function renderRules(rules, proxies) {
+  const form = document.querySelector('#rule-form');
+  const modal = bootstrap.Modal.getOrCreateInstance(document.querySelector('#rule-modal'));
+  const submit = form.querySelector('[type="submit"]');
+  const names = new Map(proxies.map(proxy => [proxy.id, proxy.name]));
+  for (const proxy of proxies) form.elements.proxyId.add(new Option(proxy.name, String(proxy.id)));
+  function openRule(rule, remove = false) {
+    clearError(form);
+    document.querySelector('#rule-title').textContent = remove ? t('settings.ruleDelete')
+      : rule ? t('settings.ruleEdit') : t('settings.ruleAdd');
+    form.elements.domains.value = rule ? rule.domains.join('\n') : '';
+    form.elements.proxyId.value = rule?.proxyId ?? '';
+    form.elements.domains.readOnly = remove;
+    form.elements.proxyId.disabled = remove;
+    submit.textContent = remove ? t('common.delete') : t('common.save');
+    submit.className = remove ? 'btn btn-danger' : 'btn btn-primary';
+    form.onsubmit = async event => {
+      event.preventDefault();
+      submit.disabled = true;
+      try {
+        const path = rule ? '/api/proxies/rules/' + rule.id : '/api/proxies/rules';
+        if (remove) await request(path, 'DELETE');
+        else {
+          const domains = form.elements.domains.value.split('\n').map(line => line.trim()).filter(Boolean);
+          const value = form.elements.proxyId.value;
+          await request(path, rule ? 'PATCH' : 'POST', { domains, proxyId: value === '' ? null : Number(value) });
+        }
+        location.reload();
+      } catch (error) {
+        showError(form, error);
+      } finally {
+        submit.disabled = false;
+      }
+    };
+    modal.show();
+  }
+  document.querySelector('#rule-add').onclick = () => openRule();
+  document.querySelector('#rules-empty').hidden = rules.length !== 0;
+  document.querySelector('#rules-table').hidden = rules.length === 0;
+  const list = document.querySelector('#rule-list');
+  for (const rule of rules) {
+    const row = list.insertRow();
+    const domains = row.insertCell();
+    for (const domain of rule.domains) {
+      const badge = document.createElement('span');
+      badge.className = 'badge bg-body-tertiary border text-body text-wrap text-break me-1 my-1';
+      badge.textContent = domain;
+      domains.append(badge);
+    }
+    row.insertCell().textContent = rule.proxyId === null ? t('common.direct') : names.get(rule.proxyId);
+    const actions = row.insertCell();
+    actions.className = 'text-nowrap';
+    for (const remove of [false, true]) {
+      const button = document.createElement('button');
+      button.className = remove ? 'btn btn-sm btn-outline-danger' : 'btn btn-sm btn-outline-primary me-2';
+      button.textContent = remove ? t('common.delete') : t('common.edit');
+      button.onclick = () => openRule(rule, remove);
+      actions.append(button);
+    }
+  }
+}
 async function load() {
-  const [settings, proxies] = await Promise.all([request('/api/settings', 'GET'), request('/api/proxies', 'GET')]);
+  const [settings, proxies, rules] = await Promise.all([
+    request('/api/settings', 'GET'), request('/api/proxies', 'GET'), request('/api/proxies/rules', 'GET'),
+  ]);
+  renderRules(rules.items, proxies.items);
   document.querySelector('#downloadRoot').value = settings.downloadRoot ?? '';
   document.querySelector('#globalCheckIntervalMinutes').value = settings.globalCheckIntervalMinutes ?? '';
   document.querySelector('#downloadConcurrency').value = settings.downloadConcurrency;

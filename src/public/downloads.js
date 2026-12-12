@@ -38,17 +38,30 @@ const WEIXIN_VIDEO_URL_PATTERN = /^https:\/\/weixin\.qq\.com\/sph\/[A-Za-z0-9_-]
 const DEFAULT_ADVANCED_OPTIONS = Object.freeze({ mediaType: 'video', format: null, quality: null, codec: null, writeSubtitles: false, splitChapters: false, timeRangeStart: null, timeRangeEnd: null });
 const advancedControlNames = ['quality', 'codec', 'writeSubtitles', 'timeRangeStart', 'timeRangeEnd'];
 
-function nullableNumber(value) { return value === '' ? null : Number(value); }
+function selectedProxy(value) {
+  if (value === 'auto') return value;
+  return value === '' ? null : Number(value);
+}
 function nullableText(value) { return value === '' ? null : value; }
 function isWeixinVideoUrl(value) { return WEIXIN_VIDEO_URL_PATTERN.test(value); }
 function advancedOptions(form) { return { ...DEFAULT_ADVANCED_OPTIONS, mediaType: form.elements.mediaType.value, quality: nullableText(form.elements.quality.value), codec: nullableText(form.elements.codec.value), writeSubtitles: form.elements.writeSubtitles.checked, timeRangeStart: nullableText(form.elements.timeRangeStart.value), timeRangeEnd: nullableText(form.elements.timeRangeEnd.value) }; }
 function resetAdvancedOptions(form) { form.elements.mediaType.value = DEFAULT_ADVANCED_OPTIONS.mediaType; form.elements.quality.value = ''; form.elements.codec.value = ''; form.elements.writeSubtitles.checked = DEFAULT_ADVANCED_OPTIONS.writeSubtitles; form.elements.timeRangeStart.value = ''; form.elements.timeRangeEnd.value = ''; }
 function setWeixinVideoMode(enabled) { if (enabled) { resetAdvancedOptions(form); directAdvancedOptions.open = false; } form.elements.mediaType.disabled = enabled; for (const name of advancedControlNames) form.elements[name].disabled = enabled; weixinModeHelp.hidden = !enabled; }
-function directPayload() { return { url: form.elements.url.value, proxyId: nullableNumber(form.elements.proxyId.value), targetSubdirectory: nullableText(form.elements.targetSubdirectory.value), advancedOptions: advancedOptions(form) }; }
+function directPayload() { return { url: form.elements.url.value, proxyId: selectedProxy(form.elements.proxyId.value), targetSubdirectory: nullableText(form.elements.targetSubdirectory.value), advancedOptions: advancedOptions(form) }; }
 function directPayloadKey() { return JSON.stringify(directPayload()); }
 function resetDirectPreview() { directPreviewKey = null; directPreviewResult.hidden = true; directSubmitButton.disabled = true; }
 function updateDirectFormMode() { setWeixinVideoMode(isWeixinVideoUrl(form.elements.url.value)); resetDirectPreview(); }
-function renderDirectPreview(preview) { if (form.elements.targetSubdirectory.value === '' && preview.suggestedSubdirectory !== null) form.elements.targetSubdirectory.value = preview.suggestedSubdirectory; directPreviewResult.textContent = `${t('downloads.previewReady')}: ${preview.title} · ${preview.platform} · ${preview.platformVideoId} · ${formatDuration(preview.durationSeconds)}`; directPreviewResult.hidden = false; directSubmitButton.disabled = false; }
+function renderDirectPreview(preview) {
+  if (form.elements.targetSubdirectory.value === '' && preview.suggestedSubdirectory !== null) {
+    form.elements.targetSubdirectory.value = preview.suggestedSubdirectory;
+  }
+  directPreviewResult.textContent = `${t('downloads.previewReady')}: ${preview.title} · ${preview.platform} · ${preview.platformVideoId} · ${formatDuration(preview.durationSeconds)}`;
+  if (preview.proxyName !== undefined) {
+    directPreviewResult.textContent += ` · ${t('field.network')} · ${preview.proxyName ?? t('common.direct')}`;
+  }
+  directPreviewResult.hidden = false;
+  directSubmitButton.disabled = false;
+}
 function fixedValue(values, value) { if (!Object.hasOwn(values, value)) throw new TypeError(`unknown download status: ${String(value)}`); return values[value]; }
 function showError(region, error) { region.textContent = error instanceof Error ? `${t('common.failed')}: ${error.message}` : formatApiError(error); region.hidden = false; }
 async function request(path, method = 'GET', body) { const response = await fetch(path, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }); if (response.status === 204) return null; const text = await response.text(); if (response.status === 202 && text === '') return null; const result = JSON.parse(text); if (!response.ok) throw result.error; return result; }
@@ -259,7 +272,24 @@ emptyAction.addEventListener('click', () => {
 });
 form.addEventListener('input', updateDirectFormMode);
 form.addEventListener('change', updateDirectFormMode);
-directPreviewButton.addEventListener('click', async () => { const errorRegion = form.querySelector('[data-form-error]'); errorRegion.hidden = true; resetDirectPreview(); directPreviewButton.disabled = true; try { const payload = directPayload(); const result = await request('/api/downloads/direct/preview', 'POST', payload); renderDirectPreview(result.preview); directPreviewKey = directPayloadKey(); } catch (error) { showError(errorRegion, error); } finally { directPreviewButton.disabled = false; } });
+directPreviewButton.addEventListener('click', async () => {
+  const errorRegion = form.querySelector('[data-form-error]');
+  errorRegion.hidden = true;
+  resetDirectPreview();
+  directPreviewButton.disabled = true;
+  const payload = directPayload();
+  const key = JSON.stringify(payload);
+  try {
+    const result = await request('/api/downloads/direct/preview', 'POST', payload);
+    if (key !== directPayloadKey()) return;
+    renderDirectPreview(result.preview);
+    directPreviewKey = directPayloadKey();
+  } catch (error) {
+    if (key === directPayloadKey()) showError(errorRegion, error);
+  } finally {
+    directPreviewButton.disabled = false;
+  }
+});
 form.addEventListener('submit', async (event) => { event.preventDefault(); const errorRegion = form.querySelector('[data-form-error]'); errorRegion.hidden = true; const payload = directPayload(); if (directPreviewKey !== directPayloadKey()) { errorRegion.textContent = t('downloads.previewFirst'); errorRegion.hidden = false; return; } try { await request('/api/downloads/direct', 'POST', payload); directDownloadModal.hide(); form.reset(); updateDirectFormMode(); await refreshDownloads(); } catch (error) { showError(errorRegion, error); } });
 load().catch((error) => showError(pageError, error));
 

@@ -388,3 +388,40 @@ describe('proxy API', () => {
     });
   });
 });
+
+describe('single-video routing rules', () => {
+  it('stores grouped domains by ID, rejects conflicts and protects the referenced proxy', async () => {
+    const proxy = { name: 'office', protocol: 'http', host: 'proxy.example', port: 8080, username: null, password: null };
+    const { id: proxyId } = await (await request('/proxies', 'POST', proxy)).json();
+    const path = '/proxies/rules';
+    const create = await request(path, 'POST', { domains: ['X.COM', 'twitter.com'], proxyId });
+    expect(create.status).toBe(201);
+    const rule = await create.json();
+    expect(rule).toEqual({ id: expect.any(Number), domains: ['x.com', 'twitter.com'], proxyId });
+    expect((await request('/proxies/' + proxyId, 'DELETE')).status).toBe(409);
+    expect((await request('/proxies/' + proxyId, 'PATCH', { ...proxy, name: 'renamed' })).ok).toBe(true);
+    expect((await request(path, 'POST', { domains: ['x.com'], proxyId: null })).status).toBe(409);
+    expect((await request(path, 'POST', { domains: ['a.org', 'A.org'], proxyId })).status).toBe(409);
+    expect((await request(path, 'POST', { domains: ['b.org'], proxyId: 999 })).status).toBe(404);
+    expect(await (await request(path)).json()).toEqual({ items: [rule] });
+    const target = path + '/' + rule.id;
+    const updated = { domains: ['mobile.x.com'], proxyId: null };
+    expect(await (await request(target, 'PATCH', updated)).json()).toEqual({ id: rule.id, ...updated });
+    expect((await request('/proxies/' + proxyId, 'DELETE')).status).toBe(204);
+    expect((await request(target, 'DELETE')).status).toBe(204);
+    expect(await (await request(path)).json()).toEqual({ items: [] });
+    expect((await request(target, 'PATCH', updated)).status).toBe(404);
+    expect((await request(target, 'DELETE')).status).toBe(404);
+  });
+
+  it('rejects invalid domain lists, unknown fields and missing network choices', async () => {
+    for (const domains of [[], 'x.com', [null], ['https://x.com'], ['*.x.com'], ['x.com:443'],
+      ['x.com/abc'], ['x.com', ''], ['a..com'], ['com'], ['127.0.0.1'], ['-a.test']]) {
+      expect((await request('/proxies/rules', 'POST', { domains, proxyId: null })).status).toBe(400);
+    }
+    for (const fields of [{}, { proxyId: 0 }, { proxyId: 'auto' }, { proxyId: null, extra: true }]) {
+      expect((await request('/proxies/rules', 'POST', { domains: ['x.com'], ...fields })).status).toBe(400);
+    }
+    expect(await (await request('/proxies/rules')).json()).toEqual({ items: [] });
+  });
+});

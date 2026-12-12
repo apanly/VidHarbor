@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 describe('SQLite database', () => {
-  it('configures each file connection and migrates an empty database to schema 9', async () => {
+  it('configures each file connection and migrates an empty database to schema 10', async () => {
     const database = openDatabase(await temporaryDatabasePath());
 
     try {
@@ -45,6 +45,7 @@ describe('SQLite database', () => {
         'downloads',
         'notifications',
         'proxies',
+        'proxy_rules',
         'schema_migrations',
         'settings',
         'videos',
@@ -52,7 +53,7 @@ describe('SQLite database', () => {
 
       expect(
         database.prepare('SELECT version FROM schema_migrations ORDER BY version').pluck().all(),
-      ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
       expect(
         database
           .prepare(
@@ -155,7 +156,7 @@ describe('SQLite database', () => {
     }
   });
 
-  it('does not change an already migrated schema 9 database', async () => {
+  it('does not change an already migrated schema 10 database', async () => {
     const database = openDatabase(await temporaryDatabasePath());
 
     try {
@@ -173,7 +174,7 @@ describe('SQLite database', () => {
 
       expect(
         database.prepare('SELECT COUNT(*) FROM schema_migrations').pluck().get(),
-      ).toBe(9);
+      ).toBe(10);
       expect(database.prepare('SELECT COUNT(*) FROM settings').pluck().get()).toBe(1);
       expect(
         database
@@ -290,7 +291,7 @@ describe('SQLite database', () => {
       migrateDatabase(database);
 
       expect(database.prepare('SELECT version FROM schema_migrations ORDER BY version').pluck().all())
-        .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
       expect(database.prepare('SELECT platform_video_id FROM downloads').pluck().all())
         .toEqual(['aB_12-cD345']);
       expect(database.prepare(
@@ -394,9 +395,9 @@ describe('SQLite database', () => {
 
     try {
       migrateDatabase(database);
-      database.prepare('UPDATE schema_migrations SET version = 10 WHERE version = 9').run();
+      database.prepare('UPDATE schema_migrations SET version = 11 WHERE version = 10').run();
 
-      expect(() => migrateDatabase(database)).toThrow('Unknown schema migration version: 1, 2, 3, 4, 5, 6, 7, 8, 10');
+      expect(() => migrateDatabase(database)).toThrow('Unknown schema migration version: 1, 2, 3, 4, 5, 6, 7, 8, 9, 11');
     } finally {
       database.close();
     }

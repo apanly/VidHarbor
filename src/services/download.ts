@@ -2,6 +2,7 @@ import { lstat, mkdir, realpath, rename, rm, rmdir, unlink } from 'node:fs/promi
 import { basename, dirname, join } from 'node:path';
 
 import type { DatabaseConnection } from '../db/client.js';
+import { matchProxyRule } from './proxy-rules.js';
 import { BusinessError } from '../errors.js';
 import {
   isArchiveVideoId,
@@ -79,12 +80,13 @@ export interface DownloadAdvancedOptions {
 
 interface DirectDownloadInput {
   readonly url: string;
-  readonly proxyId: number | null;
+  readonly proxyId: 'auto' | number | null;
   readonly advancedOptions: DownloadAdvancedOptions;
   readonly targetSubdirectory: string | null;
 }
 
 export interface DirectDownloadPreview {
+  readonly proxyName?: string | null;
   readonly platform: string;
   readonly platformVideoId: string;
   readonly title: string;
@@ -283,7 +285,7 @@ function parseDirectInput(input: unknown): DirectDownloadInput {
   const value = input as Record<string, unknown>;
   if (
     typeof value.url !== 'string' ||
-    (value.proxyId !== null &&
+    (value.proxyId !== 'auto' && value.proxyId !== null &&
       (!Number.isSafeInteger(value.proxyId) || (value.proxyId as number) < 1))
   ) {
     throw new BusinessError('VALIDATION_ERROR', 'invalid direct download input');
@@ -291,7 +293,7 @@ function parseDirectInput(input: unknown): DirectDownloadInput {
   validateDirectUrl(value.url);
   return {
     url: value.url,
-    proxyId: value.proxyId as number | null,
+    proxyId: value.proxyId as DirectDownloadInput['proxyId'],
     advancedOptions: parseAdvancedOptions(value.advancedOptions),
     targetSubdirectory: parseTargetSubdirectory(value.targetSubdirectory),
   };
@@ -752,7 +754,10 @@ async function probeDirectDownload(
     parseWeixinShareUrl(directInput.url);
     assertWeixinAdvancedOptions(directInput.advancedOptions);
   }
-  const proxy = loadProxy(database, directInput.proxyId);
+  const proxyId = directInput.proxyId === 'auto'
+    ? matchProxyRule(database, directInput.url)
+    : directInput.proxyId;
+  const proxy = loadProxy(database, proxyId);
   if (isWeixin) {
     const weixinCookieFilePath = await findWeixinCookieFilePath(
       cookieAuthorizationService,
@@ -828,6 +833,7 @@ export async function previewDirectDownload(
   );
   return {
     ...probe.metadata,
+    ...(probe.input.proxyId === 'auto' ? { proxyName: probe.proxy.proxyName } : {}),
     targetSubdirectory: probe.input.targetSubdirectory,
   };
 }

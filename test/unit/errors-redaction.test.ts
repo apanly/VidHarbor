@@ -15,12 +15,13 @@ import {
 describe('business errors', () => {
   it.each<[number, ErrorCode[]]>([
     [400, ['VALIDATION_ERROR']],
-    [404, ['PROXY_NOT_FOUND', 'CHANNEL_NOT_FOUND', 'VIDEO_NOT_FOUND']],
+    [404, ['PROXY_NOT_FOUND', 'PROXY_RULE_NOT_FOUND', 'CHANNEL_NOT_FOUND', 'VIDEO_NOT_FOUND']],
     [
       409,
       [
         'PROXY_NAME_EXISTS',
         'PROXY_IN_USE',
+        'PROXY_DOMAIN_EXISTS',
         'CHANNEL_ALREADY_EXISTS',
         'CHANNEL_NAME_EXISTS',
         'CHANNEL_IN_USE',

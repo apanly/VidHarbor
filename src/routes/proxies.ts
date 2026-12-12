@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import type { DatabaseConnection } from '../db/client.js';
 import { BusinessError } from '../errors.js';
+import { listProxyRules, saveProxyRule, deleteProxyRule } from '../services/proxy-rules.js';
 import {
   createProxy,
   deleteProxy,
@@ -24,6 +25,23 @@ function parseProxyId(value: string): number {
 
 export function createProxiesRouter(database: DatabaseConnection): Router {
   const router = Router();
+
+  router.get('/rules', (_request, response) => {
+    response.json({ items: listProxyRules(database) });
+  });
+
+  router.post('/rules', (request, response) => {
+    response.status(201).json(saveProxyRule(database, request.body));
+  });
+
+  router.patch('/rules/:id', (request, response) => {
+    response.json(saveProxyRule(database, request.body, parseProxyId(request.params.id)));
+  });
+
+  router.delete('/rules/:id', (request, response) => {
+    deleteProxyRule(database, parseProxyId(request.params.id));
+    response.status(204).end();
+  });
 
   router.get('/', (_request, response) => {
     response.json({ items: listProxies(database) });

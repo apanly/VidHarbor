@@ -1,3 +1,4 @@
+import { saveProxyRule, deleteProxyRule, matchProxyRule } from '../../src/services/proxy-rules.js';
 import { access, chmod, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -564,6 +565,63 @@ describe('download creation service', () => {
 
     expect(downloadRows()).toEqual([]);
     expect(queued).toEqual([]);
+  });
+
+  it('selects the most specific domain, including direct exceptions and exact label boundaries', () => {
+    const first = insertProxy('first');
+    const second = insertProxy('second');
+    saveProxyRule(database, { domains: ['mobile.x.com'], proxyId: null });
+    saveProxyRule(database, { domains: ['x.com', 'twitter.com'], proxyId: first });
+    saveProxyRule(database, { domains: ['live.mobile.x.com'], proxyId: second });
+    const match = (host: string) => matchProxyRule(database, 'https://' + host + '/x.com');
+    expect(match('X.COM')).toBe(first);
+    expect(match('www.twitter.com:443')).toBe(first);
+    expect(match('www.x.com.')).toBe(first);
+    expect(match('notx.com')).toBeNull();
+    expect(match('x.com.example.org')).toBeNull();
+    expect(match('mobile.x.com')).toBeNull();
+    expect(match('www.mobile.x.com')).toBeNull();
+    expect(match('live.mobile.x.com')).toBe(second);
+  });
+
+  it('uses the selected proxy for the metadata probe, download and retry, keeping manual overrides', async () => {
+    const proxyId = insertProxy();
+    const input = { ...directInput(GENERIC_VIDEO_URL, null), proxyId: 'auto' };
+    expect(await previewDirectDownload(database, taskManager, input)).toMatchObject({ proxyName: null });
+    const rule = saveProxyRule(database, { domains: ['media.example'], proxyId });
+    const manual = await previewDirectDownload(database, taskManager, directInput(GENERIC_VIDEO_URL, null));
+    expect(manual).not.toHaveProperty('proxyName');
+    const url = 'http://new.example:9191';
+    database.prepare('UPDATE proxies SET name = ?, proxy_url = ? WHERE id = ?').run('changed', url, proxyId);
+    await writeFile(executablePath, `#!/usr/bin/env node
+const index = process.argv.indexOf('--proxy');
+if (index < 0 || process.argv[index + 1] !== '${url}') process.exit(1);
+console.log(JSON.stringify({ extractor_key: 'Generic', id: '${GENERIC_VIDEO_ID}', title: 'Example' }));
+`);
+    const preview = await previewDirectDownload(database, taskManager, input);
+    expect(preview.proxyName).toBe('changed');
+    expect(JSON.stringify(preview)).not.toContain(url);
+    const job = await createDirectDownload(database, taskManager, downloadRoot, input, queue, NOW);
+    expect(job).toMatchObject({ networkMode: 'proxy', proxyName: 'changed' });
+    expect(queued[0]?.proxyUrl).toBe(url);
+    deleteProxyRule(database, rule.id);
+    database.prepare("UPDATE downloads SET status='failed', failure_reason='test' WHERE id=?").run(job.id);
+    await retryDownload(database, downloadRoot, job.id, queue, NOW);
+    expect(queued[1]?.proxyUrl).toBe(url);
+  });
+
+  it('keeps explicit direct and explicit proxy selections independent of auto routing', async () => {
+    const proxyId = insertProxy();
+    const rule = saveProxyRule(database, { domains: ['media.example'], proxyId });
+    const job = await createDirectDownload(database, taskManager, downloadRoot,
+      directInput(GENERIC_VIDEO_URL, null), queue, NOW);
+    expect(job.networkMode).toBe('direct');
+    expect(queued[0]).not.toHaveProperty('proxyUrl');
+    saveProxyRule(database, { domains: ['youtu.be'], proxyId: null }, rule.id);
+    const other = await createDirectDownload(database, taskManager, downloadRoot,
+      directInput(`https://youtu.be/${FIRST_VIDEO_ID}`, proxyId), queue, NOW);
+    expect(other.networkMode).toBe('proxy');
+    expect(queued[1]?.proxyUrl).toBe(PROXY_URL);
   });
 
   it('probes a generic HTTPS video, persists its extractor, and snapshots the selected proxy', async () => {

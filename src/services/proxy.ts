@@ -255,9 +255,9 @@ export function deleteProxy(database: DatabaseConnection, id: number): void {
     }
 
     const reference = database
-      .prepare('SELECT id FROM channels WHERE proxy_id = ? LIMIT 1')
-      .pluck()
-      .get(id);
+      .prepare(`SELECT 1 FROM channels WHERE proxy_id = ?
+                UNION ALL SELECT 1 FROM proxy_rules WHERE proxy_id = ? LIMIT 1`)
+      .get(id, id);
     if (reference !== undefined) {
       throw new BusinessError('PROXY_IN_USE', 'proxy is in use');
     }
