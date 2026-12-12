@@ -14,6 +14,7 @@ import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import type { DatabaseConnection } from './db/client.js';
 import { validateDownloadRoot } from './filesystem.js';
+import { checkMusicFileId, musicFileId } from './music-archive.js';
 import { downloadMusic } from './music.js';
 import { formatFailureReason } from './redaction.js';
 import type {
@@ -55,11 +56,11 @@ export function listInterruptedDownloadIds(
   return interruptedRows.map((row) => row.id);
 }
 
-export function listDownloadIds(database: DatabaseConnection): number[] {
+export function listDownloadIds(database: DatabaseConnection, monthly: boolean): number[] {
   return database
-    .prepare('SELECT id FROM downloads ORDER BY id')
+    .prepare("SELECT id FROM downloads WHERE (archive_layout = 'monthly_music') = ? ORDER BY id")
     .pluck()
-    .all() as number[];
+    .all(Number(monthly)) as number[];
 }
 
 export function recoverInterruptedDownloads(
@@ -116,7 +117,7 @@ export async function cleanupInterruptedDownloadDirectories(
     const error = new Error('ENOTDIR: temporary root is not a directory');
     return downloadIds.map((downloadId) => ({ downloadId, error }));
   }
-  if (!isContained(realDownloadRoot, realTemporaryRoot)) {
+  if (realTemporaryRoot !== temporaryRoot || !isContained(realDownloadRoot, realTemporaryRoot)) {
     const error = new Error('temporary root is outside download root');
     return downloadIds.map((downloadId) => ({ downloadId, error }));
   }
@@ -205,6 +206,7 @@ async function createTaskDirectory(
     temporaryRoot,
     downloadRoot,
   );
+  if (realTemporaryRoot !== temporaryRoot) throw new Error('temporary root must not be a symbolic link');
   const taskDirectory = resolve(realTemporaryRoot, String(downloadId));
   if (!isContained(realTemporaryRoot, taskDirectory)) {
     throw new Error('task directory is outside temporary root');
@@ -415,6 +417,7 @@ export class DownloadWorker implements DownloadQueue {
     let taskDirectory: string | undefined;
     let started = false;
     let archivedDirectory: string | undefined;
+    let fileId: string | null = null;
     const archivedFiles: string[] = [];
     let preCompletionCleanupFailure: Error | undefined;
     let boundaryFailure: Error | undefined;
@@ -523,7 +526,15 @@ export class DownloadWorker implements DownloadQueue {
         reportedPath,
       );
       this.#throwIfCanceled(operations.signal);
+      const monthlyFile = download.musicFilename;
       const targetSubdirectory = download.targetSubdirectory;
+      if (monthlyFile && (
+        !targetSubdirectory ||
+        !/^\d{4}(0[1-9]|1[0-2])$/.test(targetSubdirectory) ||
+        downloadedFiles.filenames.length !== 1
+      )) {
+        throw new Error('invalid monthly music archive');
+      }
       let realSubdirectory: string | undefined;
       if (targetSubdirectory !== undefined) {
         const subdirectory = join(realDownloadRoot, targetSubdirectory);
@@ -536,22 +547,27 @@ export class DownloadWorker implements DownloadQueue {
           realDownloadRoot,
         );
       }
-      const targetDirectory =
-        realSubdirectory === undefined
-          ? join(realDownloadRoot, String(download.downloadId))
-          : join(realSubdirectory, String(download.downloadId));
-      try {
-        await mkdir(targetDirectory);
-      } catch (error) {
-        if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'EEXIST') {
-          throw new Error('final download directory already exists');
+      const parent = realSubdirectory ?? realDownloadRoot;
+      const targetDirectory = monthlyFile ? parent : join(parent, String(download.downloadId));
+      if (monthlyFile) {
+        if (!targetSubdirectory || parent !== join(realDownloadRoot, targetSubdirectory)) {
+          throw new Error('music month must not be a symbolic link');
         }
-        throw error;
+        fileId = musicFileId(await stat(join(taskDirectory, downloadedFiles.mainFilename), { bigint: true }));
+      } else {
+        try {
+          await mkdir(targetDirectory);
+        } catch (error) {
+          if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'EEXIST') {
+            throw new Error('final download directory already exists');
+          }
+          throw error;
+        }
+        archivedDirectory = targetDirectory;
       }
-      archivedDirectory = targetDirectory;
       for (const filename of downloadedFiles.filenames) {
         this.#throwIfCanceled(operations.signal);
-        const archivedPath = join(targetDirectory, filename);
+        const archivedPath = join(targetDirectory, monthlyFile ?? filename);
         try {
           await link(join(taskDirectory, filename), archivedPath);
         } catch (error) {
@@ -563,7 +579,7 @@ export class DownloadWorker implements DownloadQueue {
         archivedFiles.push(archivedPath);
         this.#throwIfCanceled(operations.signal);
       }
-      const targetPath = join(targetDirectory, downloadedFiles.mainFilename);
+      const targetPath = join(targetDirectory, monthlyFile ?? downloadedFiles.mainFilename);
       const thumbnailPath = thumbnailFilename === undefined
         ? null
         : join(targetDirectory, thumbnailFilename);
@@ -581,7 +597,7 @@ export class DownloadWorker implements DownloadQueue {
       const completeDownload = this.#database.prepare(
         `UPDATE downloads
          SET status = 'completed', output_path = ?, thumbnail_path = ?,
-             output_size_bytes = ?,
+             output_size_bytes = ?, music_file_id = ?,
              progress_percent = 100,
              speed_text = NULL, eta_seconds = NULL, exit_code = 0,
              finished_at = ?
@@ -592,6 +608,7 @@ export class DownloadWorker implements DownloadQueue {
           targetPath,
           thumbnailPath,
           downloadedFiles.mainSizeBytes,
+          fileId,
           new Date().toISOString(),
           download.downloadId,
         );
@@ -601,10 +618,13 @@ export class DownloadWorker implements DownloadQueue {
       archivedDirectory = undefined;
     } catch (error) {
       let failure = error;
-      if (archivedDirectory !== undefined) {
+      if (archivedDirectory !== undefined || archivedFiles.length > 0) {
         try {
-          for (const archivedFile of archivedFiles) await unlink(archivedFile);
-          await rmdir(archivedDirectory);
+          for (const archivedFile of archivedFiles) {
+            if (fileId !== null) await checkMusicFileId(archivedFile, fileId);
+            await unlink(archivedFile);
+          }
+          if (archivedDirectory !== undefined) await rmdir(archivedDirectory);
           archivedDirectory = undefined;
         } catch (rollbackError) {
           if (

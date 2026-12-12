@@ -1,7 +1,10 @@
+import { isAbsolute } from 'node:path';
+
 export interface AppConfig {
   readonly port: number;
   readonly databasePath: string;
   readonly downloadsMountPath: string;
+  readonly musicMountPath?: string;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -28,7 +31,12 @@ function parsePort(value: string | undefined): number {
 }
 
 export function loadConfig(environment: Environment = process.env): AppConfig {
+  const musicMountPath = environment.MUSIC_MOUNT_PATH;
+  if (musicMountPath !== undefined && !isAbsolute(musicMountPath)) {
+    throw new Error('MUSIC_MOUNT_PATH must be an absolute path');
+  }
   return {
+    ...(musicMountPath === undefined ? {} : { musicMountPath }),
     port: parsePort(environment.PORT),
     databasePath: environment.DATABASE_PATH ?? DEFAULT_DATABASE_PATH,
     downloadsMountPath:

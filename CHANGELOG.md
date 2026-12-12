@@ -6,6 +6,8 @@ All notable user-visible changes are documented here. The project follows Semant
 
 ### Added
 
+- Set `MUSIC_MOUNT_PATH` to archive new songs under `YYYYMM/Artist - Title.flac`. The default location for existing tasks is unchanged. Schema version 9 records monthly archives and file identity for deletion checks.
+
 - Added music search for Kugou and NetEase Music in Downloads. The search controls stay in place while the track list scrolls. Clearing the query restores the search prompt.
 - Bundled `music-lib` in the application image. Music tasks use the existing queue, request Hi-Res or lossless FLAC, validate duration and write track tags under `/downloads/Music/`.
 - Added `POST /api/downloads/music/search` and `POST /api/downloads/music`. A signed selection identifies the exact recording returned by the search.

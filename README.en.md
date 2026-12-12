@@ -139,7 +139,29 @@ VidHarbor requests Hi-Res first, then lossless. It accepts FLAC only and never f
 
 The default path is `/downloads/Music/<download-id>/<track-id>.flac`. Deleting a completed task also deletes its archived files.
 
-For Synology, mount a dedicated share at `/downloads`. Keep `/downloads/.vidharbor-tmp` and `Music` on the same filesystem with hard link support. Mounting only `Music` on another filesystem breaks archiving.
+### Separate music library on Synology (optional)
+
+Merge these entries into the existing service. Keep both `/data` and `/downloads`. Verify the volume number and grant the container user read and write access. Stop the service and back up the database and media before upgrading to schema version 9.
+
+```yaml
+services:
+  app:
+    environment:
+      MUSIC_MOUNT_PATH: /music
+      TZ: Asia/Shanghai
+    volumes:
+      - type: bind
+        source: /volume1/music
+        target: /music
+        bind:
+          create_host_path: false
+```
+
+New songs use the local month when the task was created, for example `/music/202611/Artist - Title.flac`. Retries retain that month. A missing artist leaves only the title. Path separators become underscores. If a filename already exists, the task fails without overwriting it. Existing tasks and videos keep their paths.
+
+Use separate, non-overlapping roots. Music staging uses `/music/.vidharbor-tmp` on the same filesystem as the destination. Hard links are required. Exclude the staging folder from library scanning. Do not mount a separate volume at `/downloads/Music`.
+
+Monthly tasks cannot be moved. Deletion targets only the individual file. Replacing, editing or restoring a file can change its identity and prevent access or deletion through the task. Mounting a writable library grants the container access to existing tracks. Set appropriate NAS permissions and back up the library separately.
 
 ### Optional music accounts
 

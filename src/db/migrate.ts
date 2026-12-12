@@ -17,6 +17,7 @@ const MIGRATIONS = [
   readFileSync(new URL('./migrations/006-bilibili-channels.sql', import.meta.url), 'utf8'),
   readFileSync(new URL('./migrations/007-channel-cookie-authorization.sql', import.meta.url), 'utf8'),
   readFileSync(new URL('./migrations/008-download-deleting-status.sql', import.meta.url), 'utf8'),
+  readFileSync(new URL('./migrations/009-monthly-music.sql', import.meta.url), 'utf8'),
 ] as const;
 
 function schemaEntries(database: DatabaseConnection): SchemaEntry[] {
@@ -104,34 +105,12 @@ export function migrateDatabase(database: DatabaseConnection): void {
           ) VALUES (1, 60, 1, ?)`,
         )
         .run(appliedAt);
-      database.exec(MIGRATIONS[1]);
-      database
-        .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (2, ?)')
-        .run(appliedAt);
-      database.exec(MIGRATIONS[2]);
-      database
-        .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (3, ?)')
-        .run(appliedAt);
-      database.exec(MIGRATIONS[3]);
-      database
-        .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (4, ?)')
-        .run(appliedAt);
-      database.exec(MIGRATIONS[4]);
-      database
-        .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (5, ?)')
-        .run(appliedAt);
-      database.exec(MIGRATIONS[5]);
-      database
-        .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (6, ?)')
-        .run(appliedAt);
-      database.exec(MIGRATIONS[6]);
-      database
-        .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (7, ?)')
-        .run(appliedAt);
-      database.exec(MIGRATIONS[7]);
-      database
-        .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (8, ?)')
-        .run(appliedAt);
+      for (let index = 1; index < MIGRATIONS.length; index += 1) {
+        database.exec(MIGRATIONS[index] as string);
+        database
+          .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)')
+          .run(index + 1, appliedAt);
+      }
     } else {
       const versions = database
         .prepare('SELECT version FROM schema_migrations ORDER BY version')

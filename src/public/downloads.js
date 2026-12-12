@@ -124,7 +124,8 @@ function renderActions(article, download) {
     const preview = document.createElement('a'); preview.className = 'btn btn-sm btn-outline-primary'; preview.href = `/downloads/preview?id=${download.id}`; preview.target = '_blank'; preview.rel = 'noopener noreferrer'; preview.textContent = t('common.preview');
     const file = document.createElement('a'); file.className = 'btn btn-sm btn-outline-secondary'; file.href = `/api/downloads/${download.id}/file`; file.textContent = t('downloads.downloadFile');
     const move = document.createElement('button'); move.className = 'btn btn-sm btn-outline-secondary'; move.type = 'button'; move.textContent = t('downloads.move'); move.addEventListener('click', () => { const input = prompt(t('downloads.movePrompt', { title: download.title }), download.targetSubdirectory ?? ''); if (input === null) return; void mutateDownload(`/api/downloads/${download.id}/move`, 'POST', { targetSubdirectory: nullableText(input) }, move); });
-    actions.append(preview, file, move);
+    actions.append(preview, file);
+    if (!download.musicArchive) actions.append(move);
   }
   const original = document.createElement('a'); original.className = 'btn btn-sm btn-outline-secondary'; original.href = download.sourceUrl; original.target = '_blank'; original.rel = 'noopener noreferrer'; original.textContent = t('common.originalUrl'); actions.append(original);
   if (download.status === 'completed' || download.status === 'failed' || download.status === 'canceled' || download.status === 'interrupted') {

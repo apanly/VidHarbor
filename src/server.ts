@@ -17,6 +17,7 @@ import {
   listInterruptedDownloadIds,
   recoverInterruptedDownloads,
 } from './download-worker.js';
+import { musicRoot } from './music-archive.js';
 import { recoverDeletingDownloads } from './services/download.js';
 import { redactStderr } from './redaction.js';
 import { validateDownloadRoot } from './filesystem.js';
@@ -146,6 +147,7 @@ async function assertDownloadsMountAvailable(downloadsMountPath: string): Promis
 
 async function assertStartupDependencies(config: AppConfig): Promise<void> {
   await assertDownloadsMountAvailable(config.downloadsMountPath);
+  if (config.musicMountPath !== undefined) await musicRoot(config.downloadsMountPath, config.musicMountPath);
   await assertExecutableAvailable('yt-dlp', ['--version']);
   await assertExecutableAvailable('ffmpeg', ['-version']);
 }
@@ -197,16 +199,15 @@ export async function startServer(
     runtime = new RuntimeCoordinator(reportRuntimeFailure);
 
     const interruptedIds = listInterruptedDownloadIds(database);
-    const cleanupIds = listDownloadIds(database);
-    if (cleanupIds.length > 0) {
-      const realDownloadRoot = await validateDownloadRoot(
-        config.downloadsMountPath,
-        config.downloadsMountPath,
-      );
-      const cleanupFailures = await cleanupInterruptedDownloadDirectories(
-        realDownloadRoot,
-        cleanupIds,
-      );
+    for (const [mount, monthly] of [
+      [config.downloadsMountPath, false],
+      [config.musicMountPath, true],
+    ] as const) {
+      if (mount === undefined) continue;
+      const cleanupIds = listDownloadIds(database, monthly);
+      if (cleanupIds.length === 0) continue;
+      const realDownloadRoot = await validateDownloadRoot(mount, mount);
+      const cleanupFailures = await cleanupInterruptedDownloadDirectories(realDownloadRoot, cleanupIds);
       if (cleanupFailures.length > 0) {
         const failureRecords = cleanupFailures.map((failure) => ({
           downloadId: failure.downloadId,
@@ -219,7 +220,7 @@ export async function startServer(
       }
     }
     recoverInterruptedDownloads(database, interruptedIds, new Date().toISOString());
-    await recoverDeletingDownloads(database, config.downloadsMountPath);
+    await recoverDeletingDownloads(database, config.downloadsMountPath, config.musicMountPath);
     log({ event: 'downloads_recovered' });
 
     const downloadConcurrency = loadDownloadConcurrency(database);
@@ -255,6 +256,7 @@ export async function startServer(
         manager,
         worker,
         cookieAuthorizationService,
+        config.musicMountPath,
       ),
     );
     httpServer = app.listen(config.port);

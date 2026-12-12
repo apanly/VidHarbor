@@ -129,6 +129,7 @@ export function createApiRouter(
   taskManager: YtDlpTaskManager,
   downloadQueue: DownloadQueue,
   cookieAuthorizationService: CookieAuthorizationService,
+  musicMountPath?: string,
 ): Router {
   const router = express.Router();
 
@@ -159,6 +160,7 @@ export function createApiRouter(
       downloadQueue,
       runtime,
       cookieAuthorizationService,
+      musicMountPath,
     ),
   );
 

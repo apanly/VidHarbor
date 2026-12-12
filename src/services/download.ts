@@ -1,4 +1,4 @@
-import { lstat, mkdir, realpath, rename, rm, rmdir } from 'node:fs/promises';
+import { lstat, mkdir, realpath, rename, rm, rmdir, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
 import type { DatabaseConnection } from '../db/client.js';
@@ -10,6 +10,7 @@ import {
   validateDownloadRoot,
   validateTargetSubdirectory,
 } from '../filesystem.js';
+import { checkMusicFile, musicFilename, musicMonth, musicRoot, type MusicFileRow } from '../music-archive.js';
 import { parseMusicJob, selectedTrack, songPage, type MusicTrack } from '../music.js';
 import type { YtDlpTaskManager } from '../yt-dlp-task-manager.js';
 import {
@@ -51,6 +52,7 @@ export interface QueuedDownload {
   readonly cookieFilePath?: string;
   readonly weixinCookieFilePath?: string;
   readonly music?: MusicTrack;
+  readonly musicFilename?: string;
   readonly advancedOptions?: DownloadAdvancedOptions;
   readonly targetSubdirectory?: string;
 }
@@ -130,12 +132,14 @@ interface PreparedDownload {
   readonly cookieFilePath?: string;
   readonly weixinCookieFilePath?: string;
   readonly music?: MusicTrack;
+  readonly musicFilename?: string;
   readonly advancedOptions: DownloadAdvancedOptions | null;
   readonly targetSubdirectory: string | null;
   readonly downloadRoot: string;
 }
 
 interface RetryDownloadRow {
+  readonly archive_layout: string;
   readonly id: number;
   readonly source_type: 'channel' | 'direct';
   readonly source_url: string;
@@ -605,7 +609,7 @@ function insertDownloads(
         platform_video_id, title, published_date, duration_seconds, network_mode,
         proxy_name, proxy_url_snapshot, target_subdirectory, advanced_options_json,
         archive_layout, status, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'download_directory', 'pending', ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
     );
     const downloads = prepared.map((value) => {
       assertNoExistingDownload(database, value.platform, value.platformVideoId);
@@ -625,6 +629,7 @@ function insertDownloads(
         value.proxyUrl ?? null,
         value.targetSubdirectory,
         options === null ? null : JSON.stringify(options),
+        value.musicFilename ? 'monthly_music' : 'download_directory',
         createdAt,
       );
       return toDownload(Number(result.lastInsertRowid), value, createdAt);
@@ -695,6 +700,7 @@ function enqueueDownloads(
         ? {}
         : { weixinCookieFilePath: value.weixinCookieFilePath }),
       ...(value.music ? { music: value.music } : {}),
+      ...(value.musicFilename ? { musicFilename: value.musicFilename } : {}),
       ...(value.advancedOptions === null
         ? {}
         : { advancedOptions: value.advancedOptions }),
@@ -875,9 +881,14 @@ export async function createMusicDownload(
   downloadsMountPath: string,
   input: unknown,
   queue: DownloadQueue,
+  musicMountPath?: string,
+  now = new Date(),
 ): Promise<Download> {
   const music = selectedTrack(input);
-  const downloadRoot = await validateDownloadRoot(downloadsMountPath, downloadsMountPath);
+  const monthly = musicMountPath !== undefined;
+  const downloadRoot = monthly
+    ? await musicRoot(downloadsMountPath, musicMountPath)
+    : await validateDownloadRoot(downloadsMountPath, downloadsMountPath);
   return enqueueSingle(database, {
     sourceType: 'direct',
     channelId: null,
@@ -892,9 +903,10 @@ export async function createMusicDownload(
     proxyName: null,
     advancedOptions: null,
     music,
-    targetSubdirectory: 'Music',
+    ...(monthly ? { musicFilename: musicFilename(music) } : {}),
+    targetSubdirectory: monthly ? musicMonth(now) : 'Music',
     downloadRoot,
-  }, downloadsMountPath, queue, new Date());
+  }, downloadRoot, queue, now);
 }
 
 function enqueueSingle(
@@ -921,15 +933,14 @@ export async function getDownloadFile(
   database: DatabaseConnection,
   downloadsMountPath: string,
   downloadId: number,
+  musicMountPath?: string,
 ): Promise<DownloadFile> {
   validateDownloadId(downloadId);
-  let row: { status: string; output_path: string | null } | undefined;
+  let row: (MusicFileRow & { status: string }) | undefined;
   try {
     row = database
-      .prepare('SELECT status, output_path FROM downloads WHERE id = ?')
-      .get(downloadId) as
-      | { status: string; output_path: string | null }
-      | undefined;
+      .prepare('SELECT status, output_path, archive_layout, target_subdirectory, music_file_id FROM downloads WHERE id = ?')
+      .get(downloadId) as typeof row;
   } catch {
     throw persistenceError();
   }
@@ -943,11 +954,16 @@ export async function getDownloadFile(
     );
   }
 
-  const file = await validateDownloadFile(
-    downloadsMountPath,
-    downloadsMountPath,
-    row.output_path,
-  );
+  const monthly = row.archive_layout === 'monthly_music';
+  const root = monthly ? await musicRoot(downloadsMountPath, musicMountPath) : downloadsMountPath;
+  if (monthly) {
+    try {
+      await checkMusicFile(root, row);
+    } catch {
+      throw new BusinessError('DOWNLOAD_FILE_UNAVAILABLE', 'music archive unavailable');
+    }
+  }
+  const file = await validateDownloadFile(root, root, row.output_path);
   return { ...file, filename: basename(file.path) };
 }
 
@@ -1015,12 +1031,9 @@ export async function cancelDownload(
 
 const DELETE_QUARANTINE_DIRECTORY = '.vidharbor-delete';
 
-interface DeletingDownloadRow {
+interface DeletingDownloadRow extends MusicFileRow {
   readonly id: number;
   readonly status: string;
-  readonly output_path: string | null;
-  readonly archive_layout: string;
-  readonly target_subdirectory: string | null;
 }
 
 function deleteQuarantinePath(downloadRoot: string, downloadId: number): string {
@@ -1179,11 +1192,26 @@ async function finalizeDeletingDownload(
   database: DatabaseConnection,
   downloadsMountPath: string,
   row: DeletingDownloadRow,
+  musicMountPath?: string,
 ): Promise<void> {
   if (row.status !== 'deleting' || row.output_path === null) {
     throw persistenceError();
   }
 
+  if (row.archive_layout === 'monthly_music') {
+    const root = await musicRoot(downloadsMountPath, musicMountPath);
+    try {
+      await checkMusicFile(root, row);
+      await unlink(row.output_path);
+    } catch (error) {
+      if (!isEnoent(error)) {
+        restoreDownloadToCompleted(database, row.id);
+        throw new BusinessError('DOWNLOAD_DELETE_FAILED', 'music file changed or inaccessible');
+      }
+    }
+    hardDeleteDeletingRow(database, row.id);
+    return;
+  }
   const configuredRoot = downloadsMountPath;
   const realDownloadRoot = await validateDownloadRoot(
     configuredRoot,
@@ -1248,17 +1276,18 @@ async function finalizeDeletingDownload(
 export async function recoverDeletingDownloads(
   database: DatabaseConnection,
   downloadsMountPath: string,
+  musicMountPath?: string,
 ): Promise<void> {
   const rows = database
     .prepare(
-      `SELECT id, status, output_path, archive_layout, target_subdirectory
+      `SELECT id, status, output_path, archive_layout, target_subdirectory, music_file_id
        FROM downloads
        WHERE status = 'deleting'
        ORDER BY id`,
     )
     .all() as DeletingDownloadRow[];
   for (const row of rows) {
-    await finalizeDeletingDownload(database, downloadsMountPath, row);
+    await finalizeDeletingDownload(database, downloadsMountPath, row, musicMountPath);
   }
 }
 
@@ -1266,13 +1295,14 @@ export async function deleteDownload(
   database: DatabaseConnection,
   downloadsMountPath: string,
   downloadId: number,
+  musicMountPath?: string,
 ): Promise<void> {
   validateDownloadId(downloadId);
   let row: DeletingDownloadRow | undefined;
   try {
     row = database
       .prepare(
-        'SELECT id, status, output_path, archive_layout, target_subdirectory FROM downloads WHERE id = ?',
+        'SELECT id, status, output_path, archive_layout, target_subdirectory, music_file_id FROM downloads WHERE id = ?',
       )
       .get(downloadId) as DeletingDownloadRow | undefined;
   } catch {
@@ -1305,11 +1335,7 @@ export async function deleteDownload(
 
   // Prove the archive is still reachable before entering the durable deleting state.
   const downloadRoot = downloadsMountPath;
-  const file = await validateDownloadFile(
-    downloadRoot,
-    downloadsMountPath,
-    row.output_path,
-  );
+  const file = await getDownloadFile(database, downloadsMountPath, downloadId, musicMountPath);
   if (row.archive_layout === 'download_directory') {
     const expectedDirectory = join(
       await validateDownloadRoot(downloadRoot, downloadsMountPath),
@@ -1321,7 +1347,7 @@ export async function deleteDownload(
     if (actualDirectory !== expectedDirectory) {
       throw new BusinessError('DOWNLOAD_DELETE_FAILED', 'download directory is invalid');
     }
-  } else if (row.archive_layout === 'legacy_file') {
+  } else if (row.archive_layout === 'legacy_file' || row.archive_layout === 'monthly_music') {
     await file.handle.close().catch(() => undefined);
   } else {
     await file.handle.close().catch(() => undefined);
@@ -1341,13 +1367,7 @@ export async function deleteDownload(
     throw new BusinessError('VALIDATION_ERROR', 'download is not deletable');
   }
 
-  await finalizeDeletingDownload(database, downloadsMountPath, {
-    id: downloadId,
-    status: 'deleting',
-    output_path: row.output_path,
-    archive_layout: row.archive_layout,
-    target_subdirectory: row.target_subdirectory,
-  });
+  await finalizeDeletingDownload(database, downloadsMountPath, { ...row, status: 'deleting' }, musicMountPath);
 }
 
 export async function retryDownload(
@@ -1357,6 +1377,7 @@ export async function retryDownload(
   queue: DownloadQueue,
   now = new Date(),
   cookieAuthorizationService?: CookieAuthorizationService,
+  musicMountPath?: string,
 ): Promise<void> {
   validateDownloadId(downloadId);
   if (!Number.isFinite(now.getTime())) {
@@ -1368,7 +1389,7 @@ export async function retryDownload(
         `SELECT d.id, d.source_type, d.source_url, d.platform,
                 c.authorization_platform,
                 d.platform_video_id, d.advanced_options_json, d.proxy_url_snapshot,
-                d.target_subdirectory
+                d.target_subdirectory, d.archive_layout
          FROM downloads d
          LEFT JOIN channels c ON c.id = d.channel_id
          WHERE d.id = ? AND d.status IN ('failed', 'canceled', 'interrupted')`,
@@ -1384,10 +1405,10 @@ export async function retryDownload(
       }
       throw new BusinessError('VALIDATION_ERROR', 'download is not retryable');
     }
-    const downloadRoot = await validateDownloadRoot(
-      downloadsMountPath,
-      downloadsMountPath,
-    );
+    const monthly = row.archive_layout === 'monthly_music';
+    const downloadRoot = monthly
+      ? await musicRoot(downloadsMountPath, musicMountPath)
+      : await validateDownloadRoot(downloadsMountPath, downloadsMountPath);
     const weixinCookieFilePath = row.platform === 'weixin'
       ? await findWeixinCookieFilePath(cookieAuthorizationService)
       : undefined;
@@ -1397,15 +1418,17 @@ export async function retryDownload(
     const options = parseStoredOptions(row.advanced_options_json);
     const music = row.platform.startsWith('music:') ? parseMusicJob(row.platform, options) : undefined;
     if (music) assertNoExistingDownload(database, row.platform, row.platform_video_id);
+    const filename = monthly && music ? musicFilename(music) : undefined;
     const updated = database
       .prepare(
         `UPDATE downloads
          SET status = 'pending', output_path = NULL, thumbnail_path = NULL,
              output_size_bytes = NULL,
-             archive_layout = 'download_directory', failure_reason = NULL,
+             archive_layout = CASE WHEN archive_layout = 'monthly_music' THEN archive_layout ELSE 'download_directory' END,
+             failure_reason = NULL,
              progress_percent = NULL, speed_text = NULL, eta_seconds = NULL,
              exit_code = NULL, started_at = NULL, finished_at = NULL,
-             created_at = ?
+             created_at = CASE WHEN archive_layout = 'monthly_music' THEN created_at ELSE ? END
          WHERE id = ?`,
       )
       .run(now.toISOString(), downloadId);
@@ -1417,7 +1440,7 @@ export async function retryDownload(
       sourceUrl: row.source_url,
       platformVideoId: row.platform_video_id,
       downloadRoot,
-      downloadsMountPath,
+      downloadsMountPath: monthly ? downloadRoot : downloadsMountPath,
       ...(row.proxy_url_snapshot === null
         ? {}
         : { proxyUrl: row.proxy_url_snapshot }),
@@ -1429,7 +1452,7 @@ export async function retryDownload(
         ? {}
         : { targetSubdirectory: row.target_subdirectory }),
     };
-    if (music) queue.enqueue({ ...retryJob, music });
+    if (music) queue.enqueue({ ...retryJob, music, ...(filename ? { musicFilename: filename } : {}) });
     else if (options === undefined) queue.enqueue(retryJob);
     else queue.enqueue({ ...retryJob, advancedOptions: options as DownloadAdvancedOptions });
   } catch (error) {
@@ -1555,7 +1578,7 @@ export function listDownloadFolders(database: DatabaseConnection): string[] {
   const rows = database
     .prepare(
       `SELECT target_subdirectory FROM downloads
-       WHERE target_subdirectory IS NOT NULL
+       WHERE target_subdirectory IS NOT NULL AND archive_layout <> 'monthly_music'
        GROUP BY target_subdirectory
        ORDER BY MAX(id) DESC
        LIMIT 20`,

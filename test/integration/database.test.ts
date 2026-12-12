@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 describe('SQLite database', () => {
-  it('configures each file connection and migrates an empty database to schema 8', async () => {
+  it('configures each file connection and migrates an empty database to schema 9', async () => {
     const database = openDatabase(await temporaryDatabasePath());
 
     try {
@@ -52,7 +52,7 @@ describe('SQLite database', () => {
 
       expect(
         database.prepare('SELECT version FROM schema_migrations ORDER BY version').pluck().all(),
-      ).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+      ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
       expect(
         database
           .prepare(
@@ -117,7 +117,45 @@ describe('SQLite database', () => {
     }
   });
 
-  it('does not change an already migrated schema 8 database', async () => {
+  it.each([true, false])('preserves schema 8 download IDs after deletions (keep old song: %s)', async (keepSong) => {
+    const database = openDatabase(await temporaryDatabasePath());
+    const migrations = new URL('../../src/db/migrations/', import.meta.url);
+    const files = (await readdir(migrations)).filter((name) => /^00[1-8]-/.test(name)).sort();
+    const now = new Date().toISOString();
+    try {
+      database.pragma('foreign_keys = OFF');
+      for (const [index, file] of files.entries()) {
+        database.exec(await readFile(new URL(file, migrations), 'utf8'));
+        database.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(index + 1, now);
+        if (index === 0) {
+          database.prepare(`INSERT INTO settings (
+            id, global_check_interval_minutes, download_concurrency, updated_at
+          ) VALUES (1, 60, 1, ?)`).run(now);
+        }
+      }
+      const insert = database.prepare(`INSERT INTO downloads (
+        id, source_type, source_url, platform, platform_video_id, title, network_mode,
+        target_subdirectory, status, output_path, created_at, archive_layout, output_size_bytes
+      ) VALUES (?, 'direct', 'https://www.kugou.com/', 'music:kugou', ?, '单曲', 'direct',
+        'Music', 'completed', ?, ?, 'download_directory', 1234)`);
+      if (keepSong) insert.run(1, 'abc', '/downloads/Music/1/abc.flac', now);
+      insert.run(99, 'def', '/downloads/Music/99/def.flac', now);
+      database.exec('DELETE FROM downloads WHERE id = 99');
+
+      migrateDatabase(database);
+
+      expect(database.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'downloads'").pluck().get()).toBe(99);
+      expect(database.prepare('SELECT id, output_path, archive_layout, music_file_id, output_size_bytes FROM downloads').all())
+        .toEqual(keepSong ? [{
+          id: 1, output_path: '/downloads/Music/1/abc.flac', archive_layout: 'download_directory',
+          music_file_id: null, output_size_bytes: 1234,
+        }] : []);
+    } finally {
+      database.close();
+    }
+  });
+
+  it('does not change an already migrated schema 9 database', async () => {
     const database = openDatabase(await temporaryDatabasePath());
 
     try {
@@ -135,7 +173,7 @@ describe('SQLite database', () => {
 
       expect(
         database.prepare('SELECT COUNT(*) FROM schema_migrations').pluck().get(),
-      ).toBe(8);
+      ).toBe(9);
       expect(database.prepare('SELECT COUNT(*) FROM settings').pluck().get()).toBe(1);
       expect(
         database
@@ -252,7 +290,7 @@ describe('SQLite database', () => {
       migrateDatabase(database);
 
       expect(database.prepare('SELECT version FROM schema_migrations ORDER BY version').pluck().all())
-        .toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+        .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
       expect(database.prepare('SELECT platform_video_id FROM downloads').pluck().all())
         .toEqual(['aB_12-cD345']);
       expect(database.prepare(
@@ -356,9 +394,9 @@ describe('SQLite database', () => {
 
     try {
       migrateDatabase(database);
-      database.prepare('UPDATE schema_migrations SET version = 9 WHERE version = 8').run();
+      database.prepare('UPDATE schema_migrations SET version = 10 WHERE version = 9').run();
 
-      expect(() => migrateDatabase(database)).toThrow('Unknown schema migration version: 1, 2, 3, 4, 5, 6, 7, 9');
+      expect(() => migrateDatabase(database)).toThrow('Unknown schema migration version: 1, 2, 3, 4, 5, 6, 7, 8, 10');
     } finally {
       database.close();
     }

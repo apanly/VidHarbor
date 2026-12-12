@@ -1,3 +1,4 @@
+import { basename } from 'node:path';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 
 import type { DatabaseConnection } from '../db/client.js';
@@ -156,6 +157,7 @@ interface DownloadRow {
   readonly thumbnail_path: string | null;
   readonly output_size_bytes: number | null;
   readonly target_subdirectory: string | null;
+  readonly archive_layout: string;
 }
 
 type DownloadTab = 'all' | 'active' | 'completed' | 'failed';
@@ -294,6 +296,9 @@ function toDownloadSnapshot(row: DownloadRow): Record<string, unknown> {
     thumbnailUrl: row.thumbnail_path === null ? null : `/api/downloads/${row.id}/thumbnail`,
     outputSizeBytes: row.output_size_bytes,
     targetSubdirectory: row.target_subdirectory,
+    ...(row.archive_layout === 'monthly_music' && row.output_path !== null
+      ? { musicArchive: row.target_subdirectory + '/' + basename(row.output_path) }
+      : {}),
   };
 }
 
@@ -326,7 +331,7 @@ function listDownloads(
                 progress_percent, speed_text, eta_seconds, exit_code,
                 created_at, started_at, finished_at, network_mode, proxy_name,
                 duration_seconds, thumbnail_path, output_size_bytes,
-                target_subdirectory
+                target_subdirectory, archive_layout
          FROM downloads
          ${where}
          ORDER BY created_at DESC, id DESC
@@ -368,7 +373,7 @@ function getDownloadSnapshot(
                 progress_percent, speed_text, eta_seconds, exit_code,
                 created_at, started_at, finished_at, network_mode, proxy_name,
                 duration_seconds, thumbnail_path, output_size_bytes,
-                target_subdirectory
+                target_subdirectory, archive_layout
          FROM downloads WHERE id = ?`,
       )
       .get(downloadId) as DownloadRow | undefined;
@@ -387,6 +392,7 @@ export function createDownloadsRouter(
   queue: DownloadQueue,
   runtime: RuntimeCoordinator,
   cookieAuthorizationService: CookieAuthorizationService,
+  musicMountPath?: string,
 ): Router {
   const router = Router();
 
@@ -411,7 +417,7 @@ export function createDownloadsRouter(
   });
 
   router.post('/music', async (request, response) => {
-    const download = await createMusicDownload(database, downloadsMountPath, request.body, queue);
+    const download = await createMusicDownload(database, downloadsMountPath, request.body, queue, musicMountPath);
     response.status(202).json({ download });
   });
 
@@ -495,6 +501,7 @@ export function createDownloadsRouter(
         database,
         downloadsMountPath,
         parseDownloadId(request.params.id),
+        musicMountPath,
       );
       await sendDownloadFile(request, response, next, file, false);
     } catch (error) {
@@ -508,6 +515,7 @@ export function createDownloadsRouter(
         database,
         downloadsMountPath,
         parseDownloadId(request.params.id),
+        musicMountPath,
       );
       await sendDownloadFile(request, response, next, file, true);
     } catch (error) {
@@ -543,6 +551,7 @@ export function createDownloadsRouter(
       queue,
       new Date(),
       cookieAuthorizationService,
+      musicMountPath,
     );
     response.status(202).end();
   });
@@ -562,6 +571,7 @@ export function createDownloadsRouter(
       database,
       downloadsMountPath,
       parseDownloadId(request.params.id),
+      musicMountPath,
     );
     response.status(204).end();
   });
