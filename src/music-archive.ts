@@ -10,17 +10,17 @@ export function musicMonth(now: Date): string {
   return String(now.getFullYear()) + String(now.getMonth() + 1).padStart(2, '0');
 }
 
-export function musicFilename(track: MusicTrack): string {
+export function musicStem(track: MusicTrack): string {
   const name = [track.artist.trim(), track.name.trim()]
     .filter(Boolean)
     .join(' - ')
     .normalize('NFC')
     .replace(/[\\/:*?"<>|\p{Cc}\p{Cs}]/gu, '_');
-  const filename = name + '.flac';
-  if (Buffer.byteLength(filename) > 255) {
+  // Reserve space for the longer of the two extensions before queuing.
+  if (Buffer.byteLength(name + '.flac') > 255) {
     throw new BusinessError('VALIDATION_ERROR', 'music filename exceeds 255 bytes');
   }
-  return filename;
+  return name;
 }
 
 export async function musicRoot(downloads: string, music: string | undefined): Promise<string> {
@@ -58,7 +58,7 @@ export async function checkMusicFile(root: string, row: MusicFileRow, readFinish
     !/^\d{4}(0[1-9]|1[0-2])$/.test(month) ||
     !file ||
     dirname(file) !== join(root, month) ||
-    !file.endsWith('.flac')
+    (!file.endsWith('.flac') && !file.endsWith('.mp3'))
   ) {
     throw new BusinessError('DOWNLOAD_FILE_UNAVAILABLE', 'music archive path is invalid');
   }

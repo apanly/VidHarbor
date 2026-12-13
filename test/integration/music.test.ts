@@ -200,6 +200,24 @@ describe('music queue', () => {
       }
     });
 
+    it('archives and deletes MP3 under its real extension in both layouts', async () => {
+      vi.mocked(downloadMusic).mockImplementation(async (song, cwd) => {
+        const path = join(cwd, song.id + '.mp3');
+        await writeFile(path, 'MP3');
+        return { path, song };
+      });
+      for (const mount of [library, undefined]) {
+        const job = await createMusicDownload(db, videos, input, worker, mount, november);
+        await worker.waitForIdle();
+        const file = await getDownloadFile(db, videos, job.id, mount);
+        await file.handle.close();
+        expect(file.filename).toBe(mount ? '测试歌手 - 单曲.mp3' : 'abc123.mp3');
+        expect(file.path).toContain(mount ? '/202611/' : '/Music/' + job.id + '/');
+        await deleteDownload(db, videos, job.id, mount);
+        await expect(stat(file.path)).rejects.toMatchObject({ code: 'ENOENT' });
+      }
+    });
+
     it('uses the creation month across retry and keeps older downloads readable', async () => {
       vi.mocked(downloadMusic).mockRejectedValueOnce(new Error('network failure'));
       const job = await createMusicDownload(db, videos, input, worker, library, november);

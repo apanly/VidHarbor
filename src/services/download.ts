@@ -11,7 +11,7 @@ import {
   validateDownloadRoot,
   validateTargetSubdirectory,
 } from '../filesystem.js';
-import { checkMusicFile, musicFilename, musicMonth, musicRoot, type MusicFileRow } from '../music-archive.js';
+import { checkMusicFile, musicStem, musicMonth, musicRoot, type MusicFileRow } from '../music-archive.js';
 import { parseMusicJob, selectedTrack, songPage, type MusicTrack } from '../music.js';
 import type { YtDlpTaskManager } from '../yt-dlp-task-manager.js';
 import {
@@ -53,7 +53,7 @@ export interface QueuedDownload {
   readonly cookieFilePath?: string;
   readonly weixinCookieFilePath?: string;
   readonly music?: MusicTrack;
-  readonly musicFilename?: string;
+  readonly musicStem?: string;
   readonly advancedOptions?: DownloadAdvancedOptions;
   readonly targetSubdirectory?: string;
 }
@@ -134,7 +134,7 @@ interface PreparedDownload {
   readonly cookieFilePath?: string;
   readonly weixinCookieFilePath?: string;
   readonly music?: MusicTrack;
-  readonly musicFilename?: string;
+  readonly musicStem?: string;
   readonly advancedOptions: DownloadAdvancedOptions | null;
   readonly targetSubdirectory: string | null;
   readonly downloadRoot: string;
@@ -634,7 +634,7 @@ function insertDownloads(
         value.proxyUrl ?? null,
         value.targetSubdirectory,
         options === null ? null : JSON.stringify(options),
-        value.musicFilename ? 'monthly_music' : 'download_directory',
+        value.musicStem ? 'monthly_music' : 'download_directory',
         createdAt,
       );
       return toDownload(Number(result.lastInsertRowid), value, createdAt);
@@ -705,7 +705,7 @@ function enqueueDownloads(
         ? {}
         : { weixinCookieFilePath: value.weixinCookieFilePath }),
       ...(value.music ? { music: value.music } : {}),
-      ...(value.musicFilename ? { musicFilename: value.musicFilename } : {}),
+      ...(value.musicStem ? { musicStem: value.musicStem } : {}),
       ...(value.advancedOptions === null
         ? {}
         : { advancedOptions: value.advancedOptions }),
@@ -912,7 +912,7 @@ export async function createMusicDownload(
     proxyName: null,
     advancedOptions: null,
     music,
-    ...(monthly ? { musicFilename: musicFilename(music) } : {}),
+    ...(monthly ? { musicStem: musicStem(music) } : {}),
     targetSubdirectory: monthly ? musicMonth(now) : 'Music',
     downloadRoot,
   }, downloadRoot, queue, now);
@@ -1429,7 +1429,7 @@ export async function retryDownload(
     const options = parseStoredOptions(row.advanced_options_json);
     const music = row.platform.startsWith('music:') ? parseMusicJob(row.platform, options) : undefined;
     if (music) assertNoExistingDownload(database, row.platform, row.platform_video_id);
-    const filename = monthly && music ? musicFilename(music) : undefined;
+    const stem = monthly && music ? musicStem(music) : undefined;
     const updated = database
       .prepare(
         `UPDATE downloads
@@ -1463,7 +1463,7 @@ export async function retryDownload(
         ? {}
         : { targetSubdirectory: row.target_subdirectory }),
     };
-    if (music) queue.enqueue({ ...retryJob, music, ...(filename ? { musicFilename: filename } : {}) });
+    if (music) queue.enqueue({ ...retryJob, music, ...(stem ? { musicStem: stem } : {}) });
     else if (options === undefined) queue.enqueue(retryJob);
     else queue.enqueue({ ...retryJob, advancedOptions: options as DownloadAdvancedOptions });
   } catch (error) {

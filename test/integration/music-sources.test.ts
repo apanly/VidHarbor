@@ -79,6 +79,7 @@ function audio(bits = 16, tail = '') {
 function ffmpeg(duration: number, checksum = md5) {
   return { stdout: 'out_time_us=' + duration * 1000000, stderr: 'MD5=' + checksum };
 }
+const noTags = { stdout: JSON.stringify({ lyrics: '', cover: '' }) };
 const signal = new AbortController().signal;
 describe('lossless validation', () => {
   it.each([
@@ -87,50 +88,105 @@ describe('lossless validation', () => {
     [16, 'ff'.repeat(15), 15],
   ] as const)('only trims known trailers (%i bit, %s)', async (bits, tail, remaining) => {
     cwd = await mkdtemp(join(tmpdir(), 'flac-'));
-    const path = join(cwd, 'source.flac');
-    run.mockImplementationOnce(() => writeFile(path, audio(bits, tail)))
+    const path = join(cwd, '.source.flac');
+    run.mockImplementationOnce(async () => { await writeFile(path, audio(bits, tail)); return noTags; })
       .mockImplementationOnce(async (_exe, args) => {
         expect(args).toContain('pcm_s' + bits + 'le');
         expect(args).toContain('-xerror');
-        expect(args).toContain('copy');
         expect((await readFile(path)).length).toBe(audio().length + remaining);
         return ffmpeg(205);
+      }).mockImplementationOnce(async (_exe, args) => {
+        expect(args).toContain('copy');
       });
     expect((await downloadMusic(song, cwd, signal)).song).toEqual(song);
   });
 
   it('discards a bad checksum before trying the signed alternative and keeps the selected file ID', async () => {
     cwd = await mkdtemp(join(tmpdir(), 'flac-'));
-    const source = join(cwd, 'source.flac');
+    const source = join(cwd, '.source.flac');
     const output = join(cwd, '1.flac');
-    run.mockImplementationOnce(() => writeFile(source, audio()))
-      .mockImplementationOnce(async () => {
-        await writeFile(output, 'bad');
-        return ffmpeg(205, 'wrong');
-      })
+    run.mockImplementationOnce(async () => { await writeFile(source, audio()); return noTags; })
+      .mockResolvedValueOnce(ffmpeg(205, 'wrong'))
       .mockImplementationOnce(async (_exe, args) => {
         expect(args[1]).toBe('migu');
         await expect(readFile(output)).rejects.toMatchObject({ code: 'ENOENT' });
         await writeFile(source, audio(), { flag: 'wx' });
+        return noTags;
       })
-      .mockResolvedValueOnce(ffmpeg(205.5));
+      .mockResolvedValueOnce(ffmpeg(205.5))
+      .mockResolvedValueOnce({});
     expect(await downloadMusic(combined, cwd, signal)).toEqual({ path: output, song: other });
   });
 
   it.each([[song, 206.1], [other, 209.1]] as const)('rejects a wrong duration for %j', async (track, duration) => {
     cwd = await mkdtemp(join(tmpdir(), 'flac-'));
-    run.mockImplementationOnce(() => writeFile(join(cwd, 'source.flac'), audio()))
-      .mockResolvedValueOnce(ffmpeg(duration));
+    run.mockImplementationOnce(async () => {
+      await writeFile(join(cwd, '.source.flac'), audio());
+      return noTags;
+    }).mockResolvedValueOnce(ffmpeg(duration))
+      .mockResolvedValueOnce(noTags).mockResolvedValueOnce({ stdout: 'mp3,320000' }).mockResolvedValueOnce(ffmpeg(duration))
+      .mockResolvedValueOnce(noTags).mockResolvedValueOnce({ stdout: 'mp3,128000' }).mockResolvedValueOnce(ffmpeg(duration));
     await expect(downloadMusic(track, cwd, signal)).rejects.toThrow('时长不符');
   });
 
+  it('switches source on decode errors but stops on an archive write error', async () => {
+    cwd = await mkdtemp(join(tmpdir(), 'audio-'));
+    for (const result of ['decode', 'write']) {
+      run.mockReset();
+      run.mockImplementationOnce(async () => {
+        await writeFile(join(cwd, '.source.flac'), audio());
+        return noTags;
+      });
+      if (result === 'decode') run.mockRejectedValueOnce({ code: 1 });
+      else run.mockResolvedValueOnce(ffmpeg(205)).mockRejectedValueOnce({ code: 1 });
+      run.mockRejectedValueOnce({ code: 13 });
+      await expect(downloadMusic(combined, cwd, signal)).rejects.toThrow(result === 'decode' ? '授权文件' : '写入失败');
+      expect(run.mock.calls.filter(([, args]) => args[0] === 'download').map(([, args]) => args[1]))
+        .toEqual(result === 'decode' ? ['kuwo', 'migu'] : ['kuwo']);
+    }
+  });
+
   it('stops on cancellation, credentials or local failures without revealing helper output', async () => {
+    cwd = await mkdtemp(join(tmpdir(), 'errors-'));
     for (const code of [13, 1]) {
       run.mockRejectedValueOnce({ code, message: 'sensitive' });
       await expect(downloadMusic(combined, cwd, signal)).rejects.toThrow(/授权文件|临时目录/);
     }
-    run.mockRejectedValueOnce({ code: 11 });
     await expect(downloadMusic(combined, cwd, AbortSignal.abort())).rejects.toBeInstanceOf(YtDlpTaskCancellationError);
-    expect(run).toHaveBeenCalledTimes(3);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('quality across matching sources', () => {
+  it.each(['high', 'standard'] as const)('tries every source before falling back to %s', async (quality) => {
+    cwd = await mkdtemp(join(tmpdir(), 'mp3-'));
+    const calls: string[] = [];
+    run.mockImplementation(async (exe, args) => {
+      if (exe === 'ffprobe') return { stdout: quality === 'high' ? 'mp3,320000' : 'mp3,128000' };
+      if (exe === 'ffmpeg' && args.includes('-progress')) return ffmpeg(207);
+      if (exe === 'ffmpeg') {
+        expect(args).toContain('copy');
+        expect(args).toContain('lyrics=[00:01]测试');
+        expect(args).toContain('attached_pic');
+        return ffmpeg(207);
+      }
+      calls.push(args[1] + '/' + args[3]);
+      if (args[3] !== quality || args[1] !== 'migu') throw { code: 10 };
+      await writeFile(join(cwd, '.cover.jpeg'), 'image');
+      return { stdout: JSON.stringify({ lyrics: '[00:01]测试', cover: 'jpeg' }) };
+    });
+    expect(await downloadMusic(combined, cwd, signal)).toEqual({ path: join(cwd, '1.mp3'), song: other });
+    expect(calls).toEqual(['kuwo/lossless', 'migu/lossless', 'kuwo/high', 'migu/high',
+      ...(quality === 'standard' ? ['kuwo/standard', 'migu/standard'] : [])]);
+    await expect(readFile(join(cwd, '.cover.jpeg'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it.each(['aac,128000', 'mp3,64000', ''])('rejects incorrect codec or bitrate %s', async (stdout) => {
+    cwd = await mkdtemp(join(tmpdir(), 'mp3-'));
+    run.mockRejectedValueOnce({ code: 10 })
+      .mockResolvedValueOnce(noTags).mockResolvedValueOnce({ stdout: 'mp3,128000' })
+      .mockResolvedValueOnce(noTags).mockResolvedValueOnce({ stdout });
+    await expect(downloadMusic(song, cwd, signal)).rejects.toThrow('格式或码率不符');
+    expect(run.mock.calls.some(([exe]) => exe === 'ffmpeg')).toBe(false);
   });
 });

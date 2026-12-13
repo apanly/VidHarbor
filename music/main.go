@@ -29,12 +29,14 @@ type track struct {
 	Artist   string            `json:"artist"`
 	Album    string            `json:"album"`
 	Duration int               `json:"duration"`
+	Cover    string            `json:"cover,omitempty"`
 	Lossless string            `json:"lossless"`
 	Extra    map[string]string `json:"extra,omitempty"`
 }
 
 type provider interface {
 	Search(string) ([]model.Song, error)
+	GetLyrics(*model.Song) (string, error)
 	GetDownloadURLWithQuality(*model.Song, string) (string, error)
 }
 
@@ -75,10 +77,9 @@ type providerTransport struct {
 	probe     context.Context
 }
 
-func (t providerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	host := strings.ToLower(r.URL.Hostname())
+func providerHost(source, host string) bool {
 	allowed := false
-	switch t.source {
+	switch source {
 	case "kugou":
 		allowed = strings.HasSuffix(host, ".kugou.com")
 	case "kuwo":
@@ -88,7 +89,12 @@ func (t providerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	case "netease":
 		allowed = host == "music.163.com" || strings.HasSuffix(host, ".music.163.com") || strings.HasSuffix(host, ".music.126.net")
 	}
-	if !allowed || r.URL.User != nil || r.URL.Port() != "" || (r.URL.Scheme != "https" && r.URL.Scheme != "http") {
+	return allowed
+}
+
+func (t providerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	host := strings.ToLower(r.URL.Hostname())
+	if !providerHost(t.source, host) || r.URL.User != nil || r.URL.Port() != "" || (r.URL.Scheme != "https" && r.URL.Scheme != "http") {
 		return nil, errors.New("untrusted music host")
 	}
 	ctx := r.Context()
@@ -142,7 +148,7 @@ func search(p provider, source, query string, transport providerTransport) error
 func searchTracks(songs []model.Song, source string) []track {
 	results := make([]track, 0, len(songs))
 	for _, song := range songs {
-		item := track{Lossless: "unknown", Source: source, ID: song.ID, Name: song.Name, Artist: song.Artist, Album: song.Album, Duration: song.Duration}
+		item := track{Cover: publicCover(song.Cover, source), Lossless: "unknown", Source: source, ID: song.ID, Name: song.Name, Artist: song.Artist, Album: song.Album, Duration: song.Duration}
 		if source == "migu" {
 			// music-lib 的复合 ID 包含竖线。用内容 ID 归档，保留解析所需的原始字段。
 			item.ID = song.Extra["content_id"]
@@ -159,7 +165,7 @@ func searchTracks(songs []model.Song, source string) []track {
 		}
 		if source == "kugou" {
 			item.Extra = make(map[string]string)
-			for _, key := range []string{"hash", "sq_hash", "res_hash", "album_audio_id", "album_id", "privilege"} {
+			for _, key := range []string{"hash", "sq_hash", "res_hash", "hq_hash", "file_hash", "album_audio_id", "album_id", "privilege"} {
 				item.Extra[key] = song.Extra[key]
 			}
 		}
@@ -169,14 +175,14 @@ func searchTracks(songs []model.Song, source string) []track {
 }
 
 var (
-	errUnavailable = errors.New("lossless unavailable")
+	errUnavailable = errors.New("quality unavailable")
 	errMedia       = errors.New("audio request failed")
-	errFormat      = errors.New("expected native FLAC")
+	errFormat      = errors.New("unexpected audio format")
 	errCookie      = errors.New("cannot load music credentials")
 )
 
 func checkLossless(ctx context.Context, p provider, item track) string {
-	_, err := losslessURL(p, item)
+	_, err := audioURL(p, item, "lossless")
 	if ctx.Err() != nil || err == errMedia {
 		return "unknown"
 	}
@@ -186,10 +192,22 @@ func checkLossless(ctx context.Context, p provider, item track) string {
 	return "available"
 }
 
-func losslessURL(p provider, item track) (string, error) {
-	song := &model.Song{Source: item.Source, ID: item.ID, Name: item.Name, Artist: item.Artist, Album: item.Album, Duration: item.Duration, Extra: item.Extra}
+func (item track) song() *model.Song {
+	return &model.Song{Source: item.Source, ID: item.ID, Name: item.Name, Artist: item.Artist, Album: item.Album, Duration: item.Duration, Extra: item.Extra}
+}
+
+func audioURL(p provider, item track, quality string) (string, error) {
+	song := item.song()
+	qualities := []string{quality}
+	switch quality {
+	case "lossless":
+		qualities = []string{"hires", "lossless"}
+	case "high", "standard":
+	default:
+		return "", errors.New("invalid audio quality")
+	}
 	failure := errUnavailable
-	for _, q := range []string{"hires", "lossless"} {
+	for _, q := range qualities {
 		url, err := p.GetDownloadURLWithQuality(song, q)
 		if err == nil && url != "" {
 			return url, nil
@@ -202,8 +220,8 @@ func losslessURL(p provider, item track) (string, error) {
 	return "", failure
 }
 
-func download(p provider, item track) error {
-	url, err := losslessURL(p, item)
+func download(p provider, item track, quality string) error {
+	url, err := audioURL(p, item, quality)
 	if err != nil {
 		return err
 	}
@@ -219,10 +237,20 @@ func download(p provider, item track) error {
 	if _, err = io.ReadFull(res.Body, signature[:]); err != nil {
 		return errMedia
 	}
-	if string(signature[:]) != "fLaC" {
-		return errFormat
+	path := ".source.flac"
+	if quality == "lossless" {
+		if string(signature[:]) != "fLaC" {
+			return errFormat
+		}
+	} else {
+		// An ID3 tag or a Layer III frame must be followed by a real MP3 stream.
+		// ffprobe checks the codec and bitrate before archiving.
+		if string(signature[:3]) != "ID3" && !(signature[0] == 0xff && signature[1]&0xe6 == 0xe2) {
+			return errFormat
+		}
+		path = ".source.mp3"
 	}
-	f, err := os.OpenFile("source.flac", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return err
 	}
@@ -241,7 +269,7 @@ func download(p provider, item track) error {
 }
 
 func run(args []string) error {
-	if len(args) != 3 {
+	if !((len(args) == 3 && args[0] == "search") || (len(args) == 4 && args[0] == "download")) {
 		return errors.New("invalid command")
 	}
 	action, source, input := args[0], args[1], args[2]
@@ -253,17 +281,25 @@ func run(args []string) error {
 	transport := providerTransport{source: source, transport: original}
 	http.DefaultTransport = transport
 	defer func() { http.DefaultTransport = original }()
-	switch action {
-	case "search":
+	if action == "search" {
 		return search(p, source, input, transport)
-	case "download":
-		var item track
-		if json.Unmarshal([]byte(input), &item) != nil || item.Source != source || item.ID == "" {
-			return errors.New("invalid track")
-		}
-		return download(p, item)
 	}
-	return errors.New("invalid command")
+	var item track
+	if json.Unmarshal([]byte(input), &item) != nil || item.Source != source || item.ID == "" {
+		return errors.New("invalid track")
+	}
+	if err := download(p, item, args[3]); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	transport.probe = ctx
+	http.DefaultTransport = transport
+	metadata, err := readTags(p, item)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(metadata)
 }
 
 func main() {

@@ -278,7 +278,8 @@ function updateDownloadCard(article, previous, download) {
   const statusKey = fixedValue(labelKeys, download.status);
   setField(article, 'title', download.title);
   const thumbnail = article.querySelector('.download-card-thumbnail'); thumbnail.hidden = download.thumbnailUrl === null; if (download.thumbnailUrl !== null && thumbnail.src !== download.thumbnailUrl) thumbnail.src = download.thumbnailUrl;
-  setField(article, 'sourceType', download.platform.startsWith('music:') ? 'FLAC' : t(download.sourceType === 'channel' ? 'downloads.source.channel' : 'downloads.source.direct'));
+  const musicLabel = download.outputPath ? (download.outputPath.endsWith('.mp3') ? 'MP3' : 'FLAC') : t('downloads.kind.music');
+  setField(article, 'sourceType', download.platform.startsWith('music:') ? musicLabel : t(download.sourceType === 'channel' ? 'downloads.source.channel' : 'downloads.source.direct'));
   setField(article, 'platform', platformLabel(download.platform));
   setField(article, 'progressPercent', download.progressPercent === null ? null : `${download.progressPercent}%`);
   setField(article, 'speedText', download.speedText);

@@ -52,7 +52,8 @@ type fakeProvider struct {
 	available string
 }
 
-func (p *fakeProvider) Search(string) ([]model.Song, error) { panic("unexpected search") }
+func (p *fakeProvider) GetLyrics(*model.Song) (string, error) { return "", nil }
+func (p *fakeProvider) Search(string) ([]model.Song, error)   { panic("unexpected search") }
 func (p *fakeProvider) GetDownloadURLWithQuality(s *model.Song, q string) (string, error) {
 	p.qualities = append(p.qualities, q)
 	if p.available == "timeout" {
@@ -64,7 +65,7 @@ func (p *fakeProvider) GetDownloadURLWithQuality(s *model.Song, q string) (strin
 	return "", errors.New("unavailable")
 }
 
-func TestLosslessOnly(t *testing.T) {
+func TestLosslessTier(t *testing.T) {
 	old := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = old })
 	http.DefaultTransport = transportFunc(func(r *http.Request) (*http.Response, error) {
@@ -85,11 +86,11 @@ func TestLosslessOnly(t *testing.T) {
 		t.Run(tc.source+tc.available, func(t *testing.T) {
 			t.Chdir(t.TempDir())
 			p := &fakeProvider{available: tc.available}
-			err := download(p, track{Source: tc.source})
+			err := download(p, track{Source: tc.source}, "lossless")
 			if (err == nil) != tc.success || !slices.Equal(tc.want, p.qualities) {
 				t.Fatalf("qualities=%v err=%v", p.qualities, err)
 			}
-			data, err := os.ReadFile("source.flac")
+			data, err := os.ReadFile(".source.flac")
 			if tc.success && string(data) != "fLaCfixture" || !tc.success && !errors.Is(err, os.ErrNotExist) {
 				t.Fatalf("file=%q err=%v", data, err)
 			}
@@ -100,8 +101,9 @@ func TestLosslessOnly(t *testing.T) {
 func TestInvalidInputs(t *testing.T) {
 	for _, args := range [][]string{
 		{"search", "other", "song"},
-		{"download", "kugou", "{}"},
-		{"download", "kugou", `{"source":"netease","id":"123"}`},
+		{"download", "kugou", "{}", "high"},
+		{"download", "kugou", `{"source":"netease","id":"123"}`, "standard"},
+		{"download", "kugou", `{"source":"kugou","id":"123"}`, "other"},
 		{"bad", "kugou", "song"},
 	} {
 		if err := run(args); err == nil {
@@ -117,10 +119,10 @@ func TestRejectMislabeledAudio(t *testing.T) {
 	http.DefaultTransport = transportFunc(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("ID3-not-flac"))}, nil
 	})
-	if err := download(&fakeProvider{available: "lossless"}, track{Source: "kugou"}); err == nil {
+	if err := download(&fakeProvider{available: "lossless"}, track{Source: "kugou"}, "lossless"); err == nil {
 		t.Fatal("accepted MP3")
 	}
-	if _, err := os.Stat("source.flac"); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(".source.flac"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("saved invalid audio")
 	}
 }

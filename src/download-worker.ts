@@ -529,7 +529,7 @@ export class DownloadWorker implements DownloadQueue {
         reportedPath,
       );
       this.#throwIfCanceled(operations.signal);
-      const monthlyFile = download.musicFilename;
+      const monthlyFile = download.musicStem && download.musicStem + extname(downloadedFiles.mainFilename);
       const targetSubdirectory = download.targetSubdirectory;
       if (monthlyFile && (
         !targetSubdirectory ||

@@ -351,12 +351,13 @@ describe('download API', () => {
     }
   });
 
-  it('streams monthly FLAC ranges and downloads a Unicode filename without serving a replacement', async () => {
+  it.each([['flac', 'audio/flac', 'fLaC'], ['mp3', 'audio/mpeg', 'ID3x']])(
+    'streams monthly %s ranges and downloads a Unicode filename without serving a replacement', async (ext, mime, header) => {
     const month = join(sandbox, 'music', '202612');
     await mkdir(month, { recursive: true });
-    const filename = '叶倩文 - 潇洒走一回.flac';
+    const filename = '叶倩文 - 潇洒走一回.' + ext;
     const path = join(await realpath(month), filename);
-    const bytes = Buffer.from('fLaCfixture');
+    const bytes = Buffer.from(header + 'fixture');
     await writeFile(path, bytes);
     const fileId = musicFileId(await stat(path, { bigint: true }));
     const { lastInsertRowid: id } = database.prepare(`INSERT INTO downloads (
@@ -366,12 +367,12 @@ describe('download API', () => {
       'completed', ?, 'monthly_music', '202612', ?, ?, ?)`).run(new Date().toISOString(), path, bytes.length, fileId);
     const media = await fetch(`${baseUrl}/api/downloads/${id}/media`, { headers: { Range: 'bytes=0-3' } });
     expect(media.status).toBe(206);
-    expect(media.headers.get('content-type')).toBe('audio/flac');
+    expect(media.headers.get('content-type')).toBe(mime);
     expect(media.headers.get('content-range')).toBe('bytes 0-3/' + bytes.length);
-    expect(await media.text()).toBe('fLaC');
+    expect(await media.text()).toBe(header);
     const file = await request(`/downloads/${id}/file`);
     expect(file.status).toBe(200);
-    expect(file.headers.get('content-type')).toBe('audio/flac');
+    expect(file.headers.get('content-type')).toBe(mime);
     expect(file.headers.get('content-disposition')).toContain("filename*=UTF-8''" + encodeURIComponent(filename));
     expect(Buffer.from(await file.arrayBuffer())).toEqual(bytes);
     await rename(path, path + '.bak');

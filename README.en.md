@@ -13,7 +13,7 @@ The project is licensed under GNU AGPL v3.0. See `LICENSE` for the full text.
 - Follow YouTube and Bilibili channels, manually synchronize historical videos, and check for new videos on a schedule.
 - Discover updates through in-app notifications. Neither historical synchronization nor subsequent checks download videos automatically.
 - Create download tasks in batches from a channel's video list, or submit a supported single-video URL directly, including WeChat Channels share links resolved through Yuanbao.
-- Search for music in Downloads, select a recording and download a full FLAC file. Music and video share the same queue.
+- Search for music in Downloads, select a recording and download it in the best available quality. Music and video share the same queue.
 - View task status, failure reasons and archive details. Cancel, retry, preview, save or delete tasks.
 - View the fixed download directory and configure check intervals, download concurrency, and named proxies.
 - Save one Netscape Cookie file for each of YouTube, Bilibili, X, Facebook, Douyin, and Yuanbao under Authorization Management, with upload, full replacement, and deletion support.
@@ -131,20 +131,26 @@ The image includes [music-lib](https://github.com/guohuiyuan/music-lib/tree/1977
 1. Open Downloads → Find music. The empty panel prompts you to search for a song or artist.
 2. Keep All services or select one service. Enter a song or artist and click Search.
 3. Scroll through the results with the search controls in view. Check the artist, album and duration to distinguish studio recordings from live versions.
-4. Click Download FLAC. The page switches to Active. Check Completed or Failed when the task finishes.
-5. Under Music, click Listen to play the track inline or Download file to save the original FLAC. Video previews still open in a separate page.
+4. Click Download song. The page switches to Active. Check Completed or Failed when the task finishes.
+5. Under Music, click Listen to play the track inline or Download file to save the original audio file. Video previews still open in a separate page.
 
 All, Video and Music share one download queue. Status counts, title search and pagination follow the selected category. Tracks extracted from video URLs remain under Video.
 
-Each service has four seconds to check lossless URLs. A version is available if any source returns a URL. If no source returns one, incomplete checks give an unknown result. VidHarbor requests a fresh URL and verifies the FLAC at download time.
+Each service has four seconds to check lossless URLs. A version is available if any source returns a URL. If no source returns one, incomplete checks give an unknown result. VidHarbor requests a fresh URL and verifies the audio at download time.
 
 Only save music you have permission to download and archive. Search results do not guarantee access. Availability varies by network and account.
 
-All services queries the four services in parallel and keeps results even if one service fails. Matching versions require identical nonempty titles, artists and albums, with durations within two seconds of the first choice. When the FLAC is unavailable, the request fails or the checksum or duration differs, VidHarbor tries the listed alternatives in order (Kuwo, Migu, Kugou, NetEase). Selecting a single service disables switching. Completed tasks show the actual source.
+All services queries the four services in parallel and keeps results even if one service fails. Matching versions require identical nonempty titles, artists and albums, with durations within two seconds of the first choice. Selecting a single service limits downloads to that service. Completed tasks show the actual source and file format.
 
-VidHarbor requests Hi-Res first, then lossless. It accepts FLAC only and never falls back to MP3. FFmpeg decodes the file to check for errors. Kuwo and Migu also require a matching MD5 checksum of the decoded audio against the FLAC header. Only two known non-audio trailers are removed from Kuwo files. The duration tolerance is one second, or two seconds for Migu. VidHarbor copies the original audio and writes title, artist and album tags. These checks cannot establish the quality of the master recording.
+VidHarbor chooses the quality and format. At each quality level it tries the listed sources for the same recording in order (Kuwo, Migu, Kugou, NetEase). It moves to the next level only if none can supply a complete track.
 
-The default path is `/downloads/Music/<download-id>/<track-id>.flac`. Deleting a completed task also deletes its archived files.
+1. FLAC (request a Hi-Res URL first, then a lossless URL if needed)
+2. MP3 at 320 kbps
+3. MP3 at 128 kbps
+
+Local installations require FFmpeg and ffprobe. VidHarbor uses ffprobe to verify the MP3 codec and bitrate. FFmpeg decodes the file to check integrity and duration. For Kuwo and Migu FLAC files, the MD5 checksum of the decoded audio must match the FLAC header. Only two known non-audio trailers are removed from Kuwo files. The duration tolerance is one second, or two seconds for Migu. VidHarbor copies the audio stream without transcoding and writes title, artist and album tags. It embeds cover art and lyrics when available from the source. These checks cannot establish the quality of the master recording.
+
+The default path is `/downloads/Music/<download-id>/<track-id>.<extension>` with a `.flac` or `.mp3` extension. Deleting a completed task also deletes its archived files.
 
 ### Separate music library on Synology (optional)
 
@@ -243,6 +249,7 @@ curl -sS -H "Origin: $base" -H "Content-Type: application/json" \
 1. Send `{"source":"all","query":"song artist"}` to `POST /api/downloads/music/search`. Choose `all`, `kuwo`, `migu`, `kugou` or `netease` and provide a nonblank query of up to 120 characters.
 2. Choose a recording from the response's `items`. Each item includes `source`, `id`, `name`, `artist`, `album`, `duration` in seconds, `lossless` and `selection`. The `lossless` field reports `available`, `unavailable` or `unknown`. If present, `alternateSources` lists other matching services in attempt order.
 3. Send only `{"selection":"signed value from the chosen result"}` to `POST /api/downloads/music`. Pass the exact `selection` value. Unsubmitted selections expire on restart. Search again to obtain a new one.
+4. Read the actual filename from `outputPath` when the task completes. For a separate library, use `musicArchive` to match the relative path. Update clients that require FLAC paths before upgrading VidHarbor.
 
 ### Check tasks and retrieve files
 
@@ -399,7 +406,7 @@ Database migrations run automatically at startup. The project does not guarantee
 ## Failure Handling
 
 - If music search returns no matches, try a different keyword or service. A `MUSIC_SEARCH_FAILED` response means the request failed. Try again later.
-- If a music download fails, check availability of the full lossless recording, account access and read permissions on the mounted credential file.
+- If a music download fails, check availability of the full recording, account access and read permissions on the mounted credential file.
 - A failed channel check records the reason and leaves other channels unaffected.
 - A failed named proxy never switches automatically to direct mode; direct mode never searches for a proxy.
 - A failed download does not affect other tasks or overwrite an existing archive directory or file.

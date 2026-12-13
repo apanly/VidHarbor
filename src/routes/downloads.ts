@@ -98,8 +98,8 @@ async function sendDownloadFile(
 
   response.removeHeader('Content-Type');
   if (attachment) response.attachment(file.filename);
-  if (file.filename.endsWith('.flac')) {
-    response.type('audio/flac').set('Cache-Control', 'private, no-store');
+  if (file.filename.endsWith('.flac') || file.filename.endsWith('.mp3')) {
+    response.type(file.filename.endsWith('.mp3') ? 'audio/mpeg' : 'audio/flac').set('Cache-Control', 'private, no-store');
   } else if (!attachment) {
     response.type(file.filename);
   }

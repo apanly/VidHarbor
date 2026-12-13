@@ -25,6 +25,7 @@ interface Recording {
   readonly artist: string;
   readonly album: string;
   readonly duration: number;
+  readonly cover?: string;
   readonly lossless?: 'available' | 'unavailable' | 'unknown';
   readonly extra?: Record<string, string>;
 }
@@ -43,6 +44,7 @@ function isTrack(value: unknown, source: unknown): value is Recording {
   return typeof source === 'string' && item.source === source && Object.hasOwn(songPages, source)
     && isArchiveVideoId(item.id) && typeof item.name === 'string' && item.name.trim() !== ''
     && typeof item.artist === 'string' && typeof item.album === 'string'
+    && (item.cover === undefined || typeof item.cover === 'string')
     && typeof item.duration === 'number' && Number.isSafeInteger(item.duration) && item.duration > 0;
 }
 
@@ -158,16 +160,31 @@ async function searchProvider(source: string, query: string): Promise<Recording[
 
 class SourceError extends Error {}
 
-async function fetchAudio(track: Recording, cwd: string, signal: AbortSignal) {
+const tiers = [
+  { quality: 'lossless', format: 'flac' },
+  { quality: 'high', format: 'mp3', bitrate: 320000 },
+  { quality: 'standard', format: 'mp3', bitrate: 128000 },
+] as const;
+type Tier = typeof tiers[number];
+interface Tags {
+  lyrics: string;
+  cover: '' | 'jpeg' | 'png';
+}
+
+async function fetchAudio(track: Recording, tier: Tier, cwd: string, signal: AbortSignal): Promise<Tags> {
   try {
-    await run(executable, ['download', track.source, JSON.stringify(track)], { cwd, signal, timeout: 300_000 });
+    const { stdout } = await run(executable, ['download', track.source, JSON.stringify(track), tier.quality],
+      { cwd, signal, timeout: 300_000 });
+    const tags = JSON.parse(stdout);
+    if (typeof tags.lyrics !== 'string' || !['', 'jpeg', 'png'].includes(tags.cover)) throw new Error('invalid tags');
+    return tags;
   } catch (error) {
     if (signal.aborted) throw new YtDlpTaskCancellationError();
     // The helper's raw errors and arguments may contain signed URLs.
     switch ((error as { code?: number }).code) {
-      case 10: throw new SourceError('当前版本未提供可下载的无损音频，请更换版本或检查账号权限。');
+      case 10: throw new SourceError('当前版本没有可下载的完整音频，请更换版本或检查账号权限。');
       case 11: throw new SourceError('音源请求失败，请检查网络或稍后重试。');
-      case 12: throw new SourceError('音源未返回 FLAC 文件，请更换版本。');
+      case 12: throw new SourceError('音源返回的音频格式不符，请更换版本。');
       case 13: throw new Error('无法读取音乐账号授权文件，请检查文件内容和权限。');
       default: throw new Error('音乐下载程序执行失败，请检查运行环境和临时目录写入权限。');
     }
@@ -176,22 +193,29 @@ async function fetchAudio(track: Recording, cwd: string, signal: AbortSignal) {
 
 export async function downloadMusic(track: MusicTrack, cwd: string, signal: AbortSignal) {
   const { alternatives = [], ...first } = track;
-  let song = first;
-  let index = 0;
-  while (true) {
-    try {
-      await fetchAudio(song, cwd, signal);
-      const path = await archiveMusicFile(song, track.id, cwd, signal);
-      return { path, song };
-    } catch (error) {
+  const sources = [first, ...alternatives];
+  // Exhaust matching recordings before reducing quality. Never switch versions.
+  let failure: SourceError | undefined;
+  for (const tier of tiers) {
+    for (const song of sources) {
       if (signal.aborted) throw new YtDlpTaskCancellationError();
-      const next = alternatives[index++];
-      if (!(error instanceof SourceError) || !next) throw error;
-      song = next;
-      await rm(join(cwd, 'source.flac'), { force: true });
-      await rm(join(cwd, track.id + '.flac'), { force: true });
+      const path = join(cwd, track.id + '.' + tier.format);
+      let tags: Tags | undefined;
+      try {
+        tags = await fetchAudio(song, tier, cwd, signal);
+        await archiveMusicFile(song, path, tier, tags, cwd, signal);
+        return { path, song };
+      } catch (error) {
+        if (signal.aborted) throw new YtDlpTaskCancellationError();
+        if (!(error instanceof SourceError)) throw error;
+        failure = error;
+      } finally {
+        await rm(join(cwd, '.source.' + tier.format), { force: true });
+        if (tags?.cover) await unlink(join(cwd, '.cover.' + tags.cover));
+      }
     }
   }
+  throw failure;
 }
 
 // Kuwo appends a 15- or 30-byte trailer after the last FLAC frame.
@@ -220,30 +244,54 @@ async function prepareFlac(source: Recording['source'], path: string) {
   }
 }
 
-// Keep the original FLAC packets. Decode once for length and integrity checks.
-async function archiveMusicFile(track: Recording, id: string, cwd: string, signal: AbortSignal): Promise<string> {
-  const output = './' + id + '.flac';
-  const path = join(cwd, 'source.flac');
-  const check = track.source === 'kuwo' || track.source === 'migu'
-    ? await prepareFlac(track.source, path) : undefined;
+async function checkMp3(cwd: string, bitrate: number, signal: AbortSignal) {
+  let stream: string;
   try {
-    const { stdout, stderr } = await run('ffmpeg', [
-      '-nostdin', '-v', 'error', '-xerror', '-progress', 'pipe:1',
-      '-f', 'flac', '-i', 'source.flac',
+    const { stdout } = await run('ffprobe', ['-v', 'error', '-select_streams', 'a:0',
+      '-show_entries', 'stream=codec_name,bit_rate', '-of', 'csv=p=0', '.source.mp3'],
+    { cwd, signal, timeout: 30_000 });
+    stream = stdout.trim();
+  } catch (error) {
+    if ((error as { code?: number }).code === 1) throw new SourceError('无法识别 MP3 音频。');
+    throw new Error('无法运行 ffprobe，请检查运行环境。');
+  }
+  if (stream !== 'mp3,' + bitrate) throw new SourceError('MP3 格式或码率不符。');
+}
+
+// Validate before opening the output. A bad stream can be retried on another
+// source, but a local write failure must stop the job.
+async function validateAudio(track: Recording, tier: Tier, input: string, cwd: string, signal: AbortSignal) {
+  if (tier.format === 'mp3') await checkMp3(cwd, tier.bitrate, signal);
+  const check = tier.format === 'flac' && (track.source === 'kuwo' || track.source === 'migu')
+    ? await prepareFlac(track.source, join(cwd, input)) : undefined;
+  const { stdout, stderr } = await run('ffmpeg', [
+    '-nostdin', '-v', 'error', '-xerror', '-progress', 'pipe:1',
+    '-f', tier.format, '-i', input, '-map', '0:a:0',
+    ...(check ? ['-c:a', 'pcm_s' + check.bits + 'le', '-f', 'md5', 'pipe:2'] : ['-f', 'null', '-']),
+  ], { cwd, signal, timeout: 120_000 }).catch((error) => {
+    if (typeof error.code === 'number') throw new SourceError('音源返回的音频无法解码。');
+    throw new Error('无法运行 FFmpeg，请检查运行环境。');
+  });
+  const duration = Number([...stdout.matchAll(/^out_time_us=(\d+)$/gm)].at(-1)?.[1]) / 1_000_000;
+  if ((check && stderr.trim() !== 'MD5=' + check.md5) || !Number.isFinite(duration)
+    || Math.abs(duration - track.duration) > (track.source === 'migu' ? 2 : 1)) {
+    throw new SourceError('音频校验值或时长不符，请更换版本。');
+  }
+}
+
+async function archiveMusicFile(track: Recording, output: string, tier: Tier, tags: Tags, cwd: string, signal: AbortSignal) {
+  const input = '.source.' + tier.format;
+  await validateAudio(track, tier, input, cwd, signal);
+  try {
+    await run('ffmpeg', [
+      '-nostdin', '-v', 'error', '-xerror', '-f', tier.format, '-i', input,
+      ...(tags.cover ? ['-i', '.cover.' + tags.cover, '-map', '1:v:0', '-c:v', 'copy', '-disposition:v:0', 'attached_pic',
+        '-metadata:s:v:0', 'comment=Cover (front)'] : []),
+      ...(tags.lyrics ? ['-metadata', 'lyrics=' + tags.lyrics] : []),
       '-map', '0:a:0', '-c:a', 'copy', '-metadata', 'title=' + track.name,
       '-metadata', 'artist=' + track.artist, '-metadata', 'album=' + track.album, output,
-      '-map', '0:a:0', ...(check ? ['-c:a', 'pcm_s' + check.bits + 'le', '-f', 'md5', 'pipe:2'] : ['-f', 'null', '-']),
     ], { cwd, signal, timeout: 120_000 });
-    const duration = Number([...stdout.matchAll(/^out_time_us=(\d+)$/gm)].at(-1)?.[1]) / 1_000_000;
-    if ((check && stderr.trim() !== 'MD5=' + check.md5) || !Number.isFinite(duration)
-      || Math.abs(duration - track.duration) > (track.source === 'migu' ? 2 : 1)) {
-      throw new SourceError('音频校验值或时长不符，请更换版本。');
-    }
-  } catch (error) {
-    if (signal.aborted) throw new YtDlpTaskCancellationError();
-    if (error instanceof SourceError) throw error;
-    throw new Error('FLAC 解码或写入失败，请检查音频与存储空间。');
+  } catch {
+    throw new Error('音频写入失败，请检查音频与存储空间。');
   }
-  await unlink(path);
-  return join(cwd, output);
 }

@@ -2,7 +2,7 @@ FROM --platform=$BUILDPLATFORM golang:1.26-bookworm@sha256:3b99e9aac875be108f849
 WORKDIR /music
 COPY music/go.mod music/go.sum ./
 RUN go mod download
-COPY music/main.go ./
+COPY music/main.go music/tags.go ./
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -mod=readonly -trimpath -o /vidharbor-music .
 
@@ -96,6 +96,7 @@ RUN architecture="$(dpkg --print-architecture)" \
         ffmpeg=7:5.1.9-0+deb12u1 \
         file=1:5.44-3 \
     && rm -rf /var/lib/apt/lists/* \
+    && test -x /usr/bin/ffprobe \
     && file /usr/bin/ffmpeg | grep -q "$file_pattern" \
     && ffmpeg -version | grep -q '^ffmpeg version 5\.1\.9'
 
