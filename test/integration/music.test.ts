@@ -5,6 +5,7 @@ import {
   readdir,
   rename,
   rm,
+  stat,
   symlink,
   writeFile,
 } from 'node:fs/promises';
@@ -17,6 +18,7 @@ import { openDatabase, type DatabaseConnection } from '../../src/db/client.js';
 import { migrateDatabase } from '../../src/db/migrate.js';
 import { loadConfig } from '../../src/config.js';
 import { DownloadWorker } from '../../src/download-worker.js';
+import { matchesMusicFileId, musicFileId } from '../../src/music-archive.js';
 import {
   downloadMusic,
   musicResult,
@@ -174,6 +176,28 @@ describe('music queue', () => {
       library = join(root, 'music');
       await mkdir(videos);
       await mkdir(library);
+    });
+
+    it('only accepts the old pre-link identity for reads when Linux reports ctime as birth time', async () => {
+      const path = join(library, 'song.flac');
+      await writeFile(path, 'audio');
+      const file = await stat(path, { bigint: true });
+      const write = 1700000000000000000n;
+      const link = write + 5_000_000n;
+      const finished = new Date(Number(link / 1_000_000n) + 1).toISOString();
+      Object.assign(file, { birthtimeNs: write, mtimeNs: write, ctimeNs: write });
+      const preLink = musicFileId(file);
+      Object.assign(file, { birthtimeNs: link, ctimeNs: link });
+      expect(matchesMusicFileId(file, preLink, finished)).toBe(true);
+      expect(matchesMusicFileId(file, preLink)).toBe(false);
+      expect(matchesMusicFileId(file, musicFileId(file))).toBe(true);
+      for (const changes of [
+        { birthtimeNs: write - 1n }, { ino: file.ino + 1n }, { size: file.size + 1n },
+        { mtimeNs: write + 1n }, { birthtimeNs: link + 2_000_000n, ctimeNs: link + 2_000_000n },
+      ]) {
+        const changed = Object.assign(Object.create(file), changes);
+        expect(matchesMusicFileId(changed, preLink, finished)).toBe(false);
+      }
     });
 
     it('uses the creation month across retry and keeps older downloads readable', async () => {

@@ -20,6 +20,8 @@ const weixinModeHelp = form.querySelector('[data-weixin-mode-help]');
 const cards = new Map();
 const downloadState = new Map();
 let selectedTab = 'completed';
+let selectedKind = '';
+let refreshId = 0;
 let searchQuery = '';
 let currentPage = 1;
 let currentPagination = { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 };
@@ -83,6 +85,13 @@ function emptyStateFor(tab, query, total) {
   return { title: t('downloads.noActive'), description: t('downloads.noActiveHelp'), action: 'create', actionLabel: t('downloads.create') };
 }
 
+function selectKind(kind) {
+  selectedKind = kind;
+  for (const button of document.querySelectorAll('[data-download-kind]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.downloadKind === kind));
+  }
+}
+
 function setSelectedTab(tab) {
   selectedTab = tab;
   for (const button of document.querySelectorAll('[data-download-tab]')) {
@@ -91,6 +100,13 @@ function setSelectedTab(tab) {
     button.setAttribute('aria-selected', String(active));
   }
   void refreshDownloads(1);
+}
+
+function showQueue() {
+  selectKind('');
+  searchInput.value = '';
+  searchQuery = '';
+  setSelectedTab('active');
 }
 
 function updateDownloadView(statusCounts) {
@@ -106,6 +122,11 @@ function updateDownloadView(statusCounts) {
   paginationContainer.hidden = empty;
   if (!empty) return;
   const content = emptyStateFor(selectedTab, searchQuery, totalCount);
+  if (selectedKind === 'music' && content.action === 'create') {
+    content.description = t('downloads.noMusicHelp');
+    content.actionLabel = t('music.title');
+    content.action = 'music';
+  }
   emptyTitle.textContent = content.title;
   emptyDescription.textContent = content.description;
   emptyAction.textContent = content.actionLabel;
@@ -126,6 +147,58 @@ async function mutateDownload(path, method, body, trigger) {
   }
 }
 
+async function musicAvailable(url, button) {
+  button.disabled = true;
+  pageError.hidden = true;
+  try {
+    const response = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+    if (response.ok) return button.isConnected;
+    pageError.textContent = t('downloads.musicUnavailable') + ' (HTTP ' + response.status + ')';
+    pageError.hidden = false;
+  } catch (error) {
+    showError(pageError, error);
+  } finally {
+    button.disabled = false;
+  }
+  return false;
+}
+
+function musicPreview(article, download) {
+  const button = textElement('button', 'btn btn-sm btn-outline-primary', t('downloads.listen'));
+  button.type = 'button';
+  button.setAttribute('aria-expanded', 'false');
+  button.addEventListener('click', async () => {
+    const current = article.querySelector('audio');
+    if (current) {
+      current.pause();
+      current.remove();
+      button.textContent = t('downloads.listen');
+      button.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    const url = `/api/downloads/${download.id}/media`;
+    if (!await musicAvailable(url, button)) return;
+    const audio = document.createElement('audio');
+    audio.className = 'd-block w-100 mt-3';
+    audio.controls = true;
+    audio.setAttribute('aria-label', download.title);
+    audio.addEventListener('play', () => {
+      for (const other of list.querySelectorAll('audio')) if (other !== audio) other.pause();
+    });
+    audio.addEventListener('error', () => {
+      pageError.textContent = t(audio.error?.code === MediaError.MEDIA_ERR_DECODE
+        ? 'preview.playbackFailed' : 'downloads.musicUnavailable');
+      pageError.hidden = false;
+    });
+    audio.autoplay = true;
+    audio.src = url;
+    article.querySelector('header').after(audio);
+    button.textContent = t('downloads.hidePlayer');
+    button.setAttribute('aria-expanded', 'true');
+  });
+  return button;
+}
+
 function renderActions(article, download) {
   const actions = article.querySelector('[data-download-actions]');
   actions.textContent = '';
@@ -136,10 +209,24 @@ function renderActions(article, download) {
     const retry = document.createElement('button'); retry.className = 'btn btn-sm btn-outline-primary'; retry.type = 'button'; retry.textContent = t('common.retry'); retry.addEventListener('click', () => void mutateDownload(`/api/downloads/${download.id}/retry`, 'POST', {}, retry)); actions.append(retry);
   }
   if (download.status === 'completed') {
-    const preview = document.createElement('a'); preview.className = 'btn btn-sm btn-outline-primary'; preview.href = `/downloads/preview?id=${download.id}`; preview.target = '_blank'; preview.rel = 'noopener noreferrer'; preview.textContent = t('common.preview');
-    const file = document.createElement('a'); file.className = 'btn btn-sm btn-outline-secondary'; file.href = `/api/downloads/${download.id}/file`; file.textContent = t('downloads.downloadFile');
+    const file = textElement('a', 'btn btn-sm btn-outline-secondary', t('downloads.downloadFile'));
+    file.href = `/api/downloads/${download.id}/file`;
+    file.download = '';
+    if (download.platform.startsWith('music:')) {
+      const save = textElement('button', file.className, file.textContent);
+      save.type = 'button';
+      save.addEventListener('click', async () => {
+        if (await musicAvailable(file.href, save)) file.click();
+      });
+      actions.append(musicPreview(article, download), save);
+    } else {
+      const preview = textElement('a', 'btn btn-sm btn-outline-primary', t('common.preview'));
+      preview.href = `/downloads/preview?id=${download.id}`;
+      preview.target = '_blank';
+      preview.rel = 'noopener noreferrer';
+      actions.append(preview, file);
+    }
     const move = document.createElement('button'); move.className = 'btn btn-sm btn-outline-secondary'; move.type = 'button'; move.textContent = t('downloads.move'); move.addEventListener('click', () => { const input = prompt(t('downloads.movePrompt', { title: download.title }), download.targetSubdirectory ?? ''); if (input === null) return; void mutateDownload(`/api/downloads/${download.id}/move`, 'POST', { targetSubdirectory: nullableText(input) }, move); });
-    actions.append(preview, file);
     if (!download.musicArchive) actions.append(move);
   }
   const original = document.createElement('a'); original.className = 'btn btn-sm btn-outline-secondary'; original.href = download.sourceUrl; original.target = '_blank'; original.rel = 'noopener noreferrer'; original.textContent = t('common.originalUrl'); actions.append(original);
@@ -218,6 +305,7 @@ function renderDownloads(downloads) {
   const nextIds = new Set(downloads.items.map((download) => download.id));
   for (const [id, card] of cards) {
     if (nextIds.has(id)) continue;
+    card.querySelector('audio')?.pause();
     card.remove(); cards.delete(id); downloadState.delete(id);
   }
   for (const download of downloads.items) {
@@ -237,19 +325,33 @@ function renderDownloads(downloads) {
 
 function downloadUrl(path, page = currentPage) {
   const parameters = new URLSearchParams({ page: String(page), tab: selectedTab });
+  if (selectedKind) parameters.set('kind', selectedKind);
   if (searchQuery !== '') parameters.set('q', searchQuery);
   return `${path}?${parameters}`;
 }
 
 function connectDownloadEvents() {
-  downloadEvents?.close();
   downloadEvents = new EventSource(downloadUrl('/api/downloads/events'));
-  downloadEvents.addEventListener('downloads', (event) => renderDownloads(JSON.parse(event.data)));
-  downloadEvents.onerror = () => downloadEvents.close();
+  downloadEvents.addEventListener('downloads', (event) => {
+    if (event.target === downloadEvents) renderDownloads(JSON.parse(event.data));
+  });
+  downloadEvents.onerror = (event) => event.target.close();
 }
 
 async function refreshDownloads(page = currentPage) {
-  const downloads = await request(downloadUrl('/api/downloads', page));
+  clearTimeout(searchTimer);
+  const id = ++refreshId;
+  downloadEvents?.close();
+  downloadEvents = null;
+  let downloads;
+  try {
+    downloads = await request(downloadUrl('/api/downloads', page));
+  } catch (error) {
+    if (id === refreshId) showError(pageError, error);
+    return;
+  }
+  if (id !== refreshId) return;
+  pageError.hidden = true;
   if (downloads.items.length === 0 && page > 1 && downloads.pagination.totalPages < page) return refreshDownloads(Math.max(1, downloads.pagination.totalPages));
   renderDownloads(downloads);
   connectDownloadEvents();
@@ -265,9 +367,16 @@ async function load() {
   await refreshDownloads(1);
 }
 
+for (const button of document.querySelectorAll('[data-download-kind]')) {
+  button.addEventListener('click', () => {
+    selectKind(button.dataset.downloadKind);
+    void refreshDownloads(1);
+  });
+}
 for (const button of document.querySelectorAll('[data-download-tab]')) button.addEventListener('click', () => setSelectedTab(button.dataset.downloadTab));
 searchInput.addEventListener('input', () => { searchQuery = searchInput.value.trim(); clearTimeout(searchTimer); searchTimer = setTimeout(() => void refreshDownloads(1), 250); });
 emptyAction.addEventListener('click', () => {
+  if (emptyAction.dataset.action === 'music') { bootstrap.Modal.getOrCreateInstance(musicModal).show(); return; }
   if (emptyAction.dataset.action === 'clear') { searchInput.value = ''; searchQuery = ''; void refreshDownloads(1); return; }
   if (emptyAction.dataset.action === 'active') { setSelectedTab('active'); return; }
   directDownloadModal.show();
@@ -292,7 +401,7 @@ directPreviewButton.addEventListener('click', async () => {
     directPreviewButton.disabled = false;
   }
 });
-form.addEventListener('submit', async (event) => { event.preventDefault(); const errorRegion = form.querySelector('[data-form-error]'); errorRegion.hidden = true; const payload = directPayload(); if (directPreviewKey !== directPayloadKey()) { errorRegion.textContent = t('downloads.previewFirst'); errorRegion.hidden = false; return; } try { await request('/api/downloads/direct', 'POST', payload); directDownloadModal.hide(); form.reset(); updateDirectFormMode(); await refreshDownloads(); } catch (error) { showError(errorRegion, error); } });
+form.addEventListener('submit', async (event) => { event.preventDefault(); const errorRegion = form.querySelector('[data-form-error]'); errorRegion.hidden = true; const payload = directPayload(); if (directPreviewKey !== directPayloadKey()) { errorRegion.textContent = t('downloads.previewFirst'); errorRegion.hidden = false; return; } try { await request('/api/downloads/direct', 'POST', payload); directDownloadModal.hide(); form.reset(); updateDirectFormMode(); showQueue(); } catch (error) { showError(errorRegion, error); } });
 load().catch((error) => showError(pageError, error));
 
 const musicForm = document.querySelector('#music-search');
@@ -347,9 +456,7 @@ musicForm.addEventListener('submit', async (event) => {
         try {
           await request('/api/downloads/music', 'POST', { selection: song.selection });
           bootstrap.Modal.getInstance(musicModal).hide();
-          searchInput.value = '';
-          searchQuery = '';
-          setSelectedTab('active');
+          showQueue();
         } catch (error) {
           showError(musicError, error);
         } finally {

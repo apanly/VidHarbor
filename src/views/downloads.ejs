@@ -1,7 +1,6 @@
 <%- include('partials/header') %>
       <div class="download-page-heading d-flex flex-column flex-sm-row align-items-stretch align-items-sm-end justify-content-between mb-4">
         <div>
-          <p class="download-page-kicker"><%= t('page.downloads.title') %></p>
           <h1><%= t('page.downloads.title') %></h1>
           <p class="download-page-summary"><%= t('downloads.summary') %></p>
         </div>
@@ -12,6 +11,11 @@
       </div>
       <section class="download-workspace">
         <div id="page-error" class="alert alert-danger" hidden></div>
+        <div class="download-kinds d-flex mb-3" role="group" aria-label="<%= t('downloads.mediaType') %>">
+          <button type="button" aria-pressed="true" data-download-kind=""><%= t('downloads.kind.all') %></button>
+          <button type="button" aria-pressed="false" data-download-kind="video"><%= t('downloads.mediaType.video') %></button>
+          <button type="button" aria-pressed="false" data-download-kind="music"><%= t('downloads.kind.music') %></button>
+        </div>
         <div class="download-controls d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center justify-content-between gap-3">
           <div class="download-tabs nav nav-pills d-flex flex-nowrap gap-1 flex-shrink-0" role="tablist" aria-label="<%= t('field.status') %>">
             <button class="download-tab nav-link active" type="button" role="tab" aria-selected="true" aria-controls="download-list" data-download-tab="completed"><%= t('downloads.tab.completed') %> <span class="badge rounded-pill d-inline-grid" data-download-count="completed">0</span></button>

@@ -50,7 +50,7 @@ export interface MusicFileRow {
   readonly archive_layout: string;
 }
 
-export async function checkMusicFile(root: string, row: MusicFileRow): Promise<void> {
+export async function checkMusicFile(root: string, row: MusicFileRow, readFinishedAt?: string): Promise<void> {
   const month = row.target_subdirectory;
   const file = row.output_path;
   if (
@@ -62,12 +62,22 @@ export async function checkMusicFile(root: string, row: MusicFileRow): Promise<v
   ) {
     throw new BusinessError('DOWNLOAD_FILE_UNAVAILABLE', 'music archive path is invalid');
   }
-  await checkMusicFileId(file, row.music_file_id);
+  await checkMusicFileId(file, row.music_file_id, readFinishedAt);
 }
 
-export async function checkMusicFileId(file: string, expected: string | null): Promise<void> {
+// Older Linux kernels report ctime as birth time. Creating the archive link and
+// removing its temporary name change ctime. Old tasks captured the last write
+// before those operations. Only accept that exact ID for reads, never for unlink.
+export function matchesMusicFileId(info: BigIntStats, expected: string | null, readFinishedAt?: string): boolean {
+  if (musicFileId(info) === expected) return true;
+  return readFinishedAt !== undefined && info.birthtimeNs === info.ctimeNs
+    && info.mtimeNs < info.ctimeNs && Number(info.ctimeNs / 1_000_000n) <= Date.parse(readFinishedAt)
+    && [info.ino, info.mtimeNs, info.mtimeNs, info.size].join(':') === expected;
+}
+
+export async function checkMusicFileId(file: string, expected: string | null, readFinishedAt?: string): Promise<void> {
   const info = await lstat(file, { bigint: true });
-  if (!info.isFile() || musicFileId(info) !== expected || (await realpath(file)) !== file) {
+  if (!info.isFile() || !matchesMusicFileId(info, expected, readFinishedAt) || (await realpath(file)) !== file) {
     throw new BusinessError('DOWNLOAD_FILE_UNAVAILABLE', 'music archive file has changed');
   }
 }

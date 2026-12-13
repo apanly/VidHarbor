@@ -945,10 +945,10 @@ export async function getDownloadFile(
   musicMountPath?: string,
 ): Promise<DownloadFile> {
   validateDownloadId(downloadId);
-  let row: (MusicFileRow & { status: string }) | undefined;
+  let row: (MusicFileRow & { status: string; finished_at: string | null }) | undefined;
   try {
     row = database
-      .prepare('SELECT status, output_path, archive_layout, target_subdirectory, music_file_id FROM downloads WHERE id = ?')
+      .prepare('SELECT status, output_path, archive_layout, target_subdirectory, music_file_id, finished_at FROM downloads WHERE id = ?')
       .get(downloadId) as typeof row;
   } catch {
     throw persistenceError();
@@ -967,8 +967,10 @@ export async function getDownloadFile(
   const root = monthly ? await musicRoot(downloadsMountPath, musicMountPath) : downloadsMountPath;
   if (monthly) {
     try {
-      await checkMusicFile(root, row);
-    } catch {
+      await checkMusicFile(root, row, row.finished_at ?? undefined);
+    } catch (error) {
+      if (error instanceof BusinessError) throw error;
+      if (isEnoent(error)) throw new BusinessError('DOWNLOAD_FILE_UNAVAILABLE', 'music archive file missing');
       throw new BusinessError('DOWNLOAD_FILE_UNAVAILABLE', 'music archive unavailable');
     }
   }

@@ -1,4 +1,4 @@
-import { access, chmod, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, mkdtemp, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +9,7 @@ import { createApiRouter, createApp } from '../../src/app.js';
 import { RuntimeCoordinator } from '../../src/runtime.js';
 import { openDatabase, type DatabaseConnection } from '../../src/db/client.js';
 import { migrateDatabase } from '../../src/db/migrate.js';
+import { musicFileId } from '../../src/music-archive.js';
 import { CookieAuthorizationService } from '../../src/services/cookie-authorization.js';
 import type {
   DownloadQueue,
@@ -289,6 +290,7 @@ beforeEach(async () => {
       taskManager,
       queue,
       cookieAuthorizationService,
+      join(sandbox, 'music'),
     ),
   ).listen(0, '127.0.0.1');
   await new Promise<void>((resolve, reject) => {
@@ -318,6 +320,67 @@ afterEach(async () => {
 });
 
 describe('download API', () => {
+  it('filters by source before pagination and streams the same scoped counts', async () => {
+    const insert = database.prepare(`INSERT INTO downloads (
+      source_type, source_url, platform, platform_video_id, title, network_mode, status, created_at
+    ) VALUES ('direct', 'https://example.org', ?, ?, ?, 'direct', 'pending', ?)`);
+    for (let i = 0; i < 21; i++) insert.run('music:kuwo', String(i), 'Song ' + i, new Date().toISOString());
+    insert.run('youtube', 'abc', 'Song video', new Date().toISOString());
+    const music = await request('/downloads?kind=music&tab=active&page=2');
+    await expect(music.json()).resolves.toMatchObject({
+      items: [{ title: 'Song 0' }], pagination: { totalItems: 21 }, statusCounts: { pending: 21 },
+    });
+    const query = '?kind=video&tab=active&q=song';
+    const video = await (await request('/downloads' + query)).json();
+    expect(video).toMatchObject({
+      items: [{ title: 'Song video' }], pagination: { totalItems: 1 }, statusCounts: { pending: 1 },
+    });
+    const stream = await request('/downloads/events' + query);
+    const reader = stream.body!.getReader();
+    try {
+      const chunk = await reader.read();
+      expect(new TextDecoder().decode(chunk.value)).toContain('data: ' + JSON.stringify(video));
+    } finally {
+      await reader.cancel();
+    }
+    await expect((await request('/downloads')).json()).resolves.toMatchObject({
+      pagination: { totalItems: 22 }, statusCounts: { pending: 22 },
+    });
+    for (const path of ['/downloads?kind=audio', '/downloads/events?kind=music&kind=video']) {
+      expect((await request(path)).status).toBe(400);
+    }
+  });
+
+  it('streams monthly FLAC ranges and downloads a Unicode filename without serving a replacement', async () => {
+    const month = join(sandbox, 'music', '202612');
+    await mkdir(month, { recursive: true });
+    const filename = '叶倩文 - 潇洒走一回.flac';
+    const path = join(await realpath(month), filename);
+    const bytes = Buffer.from('fLaCfixture');
+    await writeFile(path, bytes);
+    const fileId = musicFileId(await stat(path, { bigint: true }));
+    const { lastInsertRowid: id } = database.prepare(`INSERT INTO downloads (
+      source_type, source_url, platform, platform_video_id, title, network_mode, status, created_at,
+      archive_layout, target_subdirectory, output_path, output_size_bytes, music_file_id
+    ) VALUES ('direct', 'https://www.kuwo.cn/', 'music:kuwo', '1', '潇洒走一回', 'direct',
+      'completed', ?, 'monthly_music', '202612', ?, ?, ?)`).run(new Date().toISOString(), path, bytes.length, fileId);
+    const media = await fetch(`${baseUrl}/api/downloads/${id}/media`, { headers: { Range: 'bytes=0-3' } });
+    expect(media.status).toBe(206);
+    expect(media.headers.get('content-type')).toBe('audio/flac');
+    expect(media.headers.get('content-range')).toBe('bytes 0-3/' + bytes.length);
+    expect(await media.text()).toBe('fLaC');
+    const file = await request(`/downloads/${id}/file`);
+    expect(file.status).toBe(200);
+    expect(file.headers.get('content-type')).toBe('audio/flac');
+    expect(file.headers.get('content-disposition')).toContain("filename*=UTF-8''" + encodeURIComponent(filename));
+    expect(Buffer.from(await file.arrayBuffer())).toEqual(bytes);
+    await rename(path, path + '.bak');
+    await writeFile(path, bytes);
+    for (const endpoint of ['file', 'media']) {
+      expect((await request(`/downloads/${id}/${endpoint}`)).status).toBe(404);
+    }
+  });
+
   it('streams download snapshots as server-sent events', async () => {
     insertChannelVideo();
     const response = await request('/downloads/events');

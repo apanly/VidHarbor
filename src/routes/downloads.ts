@@ -97,12 +97,16 @@ async function sendDownloadFile(
   }
 
   response.removeHeader('Content-Type');
-  response.type(file.filename);
+  if (attachment) response.attachment(file.filename);
+  if (file.filename.endsWith('.flac')) {
+    response.type('audio/flac').set('Cache-Control', 'private, no-store');
+  } else if (!attachment) {
+    response.type(file.filename);
+  }
   response.set({
     'Accept-Ranges': 'bytes',
     'Content-Length': String(file.size === 0 ? 0 : range.end - range.start + 1),
   });
-  if (attachment) response.attachment(file.filename);
   if (request.get('range') !== undefined) {
     response.status(206).set(
       'Content-Range',
@@ -161,6 +165,12 @@ interface DownloadRow {
 }
 
 type DownloadTab = 'all' | 'active' | 'completed' | 'failed';
+type DownloadKind = 'music' | 'video' | undefined;
+
+function parseDownloadKind(value: unknown): DownloadKind {
+  if (value === undefined || value === 'music' || value === 'video') return value;
+  throw new BusinessError('VALIDATION_ERROR', 'invalid download kind');
+}
 
 interface DownloadStatusCounts {
   pending: number;
@@ -307,10 +317,14 @@ function listDownloads(
   page: number,
   tab: DownloadTab,
   query: string,
+  kind: DownloadKind,
 ): Record<string, unknown> {
   try {
     const conditions: string[] = [];
     const parameters: unknown[] = [];
+    if (kind === 'music') conditions.push("platform GLOB 'music:*'");
+    if (kind === 'video') conditions.push("platform NOT GLOB 'music:*'");
+    const kindWhere = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
     if (tab === 'active') {
       conditions.push("status IN ('pending', 'downloading', 'running', 'deleting')");
     }
@@ -349,7 +363,7 @@ function listDownloads(
       deleting: 0,
     };
     const countRows = database
-      .prepare('SELECT status, COUNT(*) AS count FROM downloads GROUP BY status')
+      .prepare(`SELECT status, COUNT(*) AS count FROM downloads ${kindWhere} GROUP BY status`)
       .all() as Array<{ status: keyof DownloadStatusCounts; count: number }>;
     for (const row of countRows) counts[row.status] = row.count;
     return {
@@ -450,6 +464,7 @@ export function createDownloadsRouter(
       parsePage(request.query.page),
       parseDownloadTab(request.query.tab),
       parseQuery(request.query.q),
+      parseDownloadKind(request.query.kind),
     ));
   });
 
@@ -457,6 +472,7 @@ export function createDownloadsRouter(
     const page = parsePage(request.query.page);
     const tab = parseDownloadTab(request.query.tab);
     const query = parseQuery(request.query.q);
+    const kind = parseDownloadKind(request.query.kind);
     response.set({
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
@@ -464,7 +480,7 @@ export function createDownloadsRouter(
     });
     let previousSnapshot: string | undefined;
     const sendChangedSnapshot = () => {
-      const snapshot = JSON.stringify(listDownloads(database, page, tab, query));
+      const snapshot = JSON.stringify(listDownloads(database, page, tab, query, kind));
       if (snapshot === previousSnapshot) return;
       previousSnapshot = snapshot;
       response.write(`event: downloads\ndata: ${snapshot}\n\n`);

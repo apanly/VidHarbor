@@ -1,8 +1,10 @@
 import {
+  type FileHandle,
   access,
   constants,
   link,
   mkdir,
+  open,
   readdir,
   realpath,
   rmdir,
@@ -417,7 +419,7 @@ export class DownloadWorker implements DownloadQueue {
     let taskDirectory: string | undefined;
     let started = false;
     let archivedDirectory: string | undefined;
-    let fileId: string | null = null;
+    let musicHandle: FileHandle | undefined;
     const archivedFiles: string[] = [];
     let preCompletionCleanupFailure: Error | undefined;
     let boundaryFailure: Error | undefined;
@@ -554,7 +556,12 @@ export class DownloadWorker implements DownloadQueue {
         if (!targetSubdirectory || parent !== join(realDownloadRoot, targetSubdirectory)) {
           throw new Error('music month must not be a symbolic link');
         }
-        fileId = musicFileId(await stat(join(taskDirectory, downloadedFiles.mainFilename), { bigint: true }));
+        // Keep the original inode open. Linking and removing the temporary name can
+        // change the creation time reported by Linux filesystems without birth time.
+        musicHandle = await open(
+          join(taskDirectory, downloadedFiles.mainFilename),
+          constants.O_RDONLY | constants.O_NOFOLLOW,
+        );
       } else {
         try {
           await mkdir(targetDirectory);
@@ -595,6 +602,8 @@ export class DownloadWorker implements DownloadQueue {
       }
       taskDirectory = undefined;
       this.#throwIfCanceled(operations.signal);
+      const fileId = musicHandle ? musicFileId(await musicHandle.stat({ bigint: true })) : null;
+      if (fileId !== null) await checkMusicFileId(targetPath, fileId);
       const completeDownload = this.#database.prepare(
         `UPDATE downloads
          SET status = 'completed', output_path = ?, thumbnail_path = ?,
@@ -628,7 +637,9 @@ export class DownloadWorker implements DownloadQueue {
       if (archivedDirectory !== undefined || archivedFiles.length > 0) {
         try {
           for (const archivedFile of archivedFiles) {
-            if (fileId !== null) await checkMusicFileId(archivedFile, fileId);
+            if (musicHandle) {
+              await checkMusicFileId(archivedFile, musicFileId(await musicHandle.stat({ bigint: true })));
+            }
             await unlink(archivedFile);
           }
           if (archivedDirectory !== undefined) await rmdir(archivedDirectory);
@@ -692,6 +703,7 @@ export class DownloadWorker implements DownloadQueue {
       }
     } finally {
       try {
+        await musicHandle?.close();
         if (
           taskDirectory !== undefined &&
           preCompletionCleanupFailure === undefined

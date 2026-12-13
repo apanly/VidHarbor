@@ -1570,6 +1570,9 @@ describe('server-rendered pages', () => {
     const script = await getPublicScript('downloads.js');
 
     expect(html).toContain('id="download-search" type="search" placeholder="搜索下载标题"');
+    expect(html).toContain('aria-pressed="true" data-download-kind="">全部</button>');
+    expect(html).toContain('data-download-kind="video">视频</button>');
+    expect(html).toContain('data-download-kind="music">音乐</button>');
     expect(html).toContain('role="tablist" aria-label="状态"');
     expect(html).toContain('class="download-tabs nav nav-pills d-flex flex-nowrap gap-1 flex-shrink-0"');
     expect(html).toContain('class="download-search position-relative"');
@@ -1598,6 +1601,7 @@ describe('server-rendered pages', () => {
 
     expect(script).toContain("new URLSearchParams({ page: String(page), tab: selectedTab })");
     expect(script).toContain("parameters.set('q', searchQuery)");
+    expect(script).toContain("parameters.set('kind', selectedKind)");
     expect(script).toContain('statusCounts.pending + statusCounts.downloading + statusCounts.running');
     expect(script).toContain('statusCounts.failed + statusCounts.canceled + statusCounts.interrupted');
     expect(helpers.emptyStateFor('active', '', 0)).toMatchObject({ title: '还没有下载任务', action: 'create' });

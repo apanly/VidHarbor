@@ -132,6 +132,9 @@ VidHarbor 没有登录和用户隔离功能。默认使用本地存储，也可�
 2. 保留默认的“综合搜索”或指定平台。输入歌名或歌手，点击“搜索”。
 3. 在结果区上下滚动。搜索栏保持固定。核对歌手、专辑和时长，区分录音室版与现场版。
 4. 点击“下载 FLAC”。页面切换到“下载中”。任务结束后，在“已完成”或“失败”里查看结果。
+5. 在“音乐”中点击“试听”直接播放，或点击“下载文件”保存原始 FLAC。视频仍在独立页面预览。
+
+“全部”“视频”“音乐”共用一个下载队列。切换分类后，状态计数、标题搜索和分页都限定在该分类内。从视频链接提取的音频归入“视频”。
 
 综合搜索并行查询四个平台。部分平台查询失败时，仍展示其他平台的结果。歌名、歌手和专辑均相同且非空，时长与首选来源相差不超过 2 秒时，按酷我、咪咕、酷狗、网易云的顺序合并来源。未取得 FLAC、请求失败、校验值或时长不符时，按箭头顺序尝试同版本备选来源。指定平台时不切换。完成后任务显示实际来源。
 
@@ -245,7 +248,7 @@ curl -sS -H "Origin: $base" -H "Content-Type: application/json" \
 
 | 请求 | 用法 |
 | --- | --- |
-| `GET /api/downloads` | 返回 `items`、`pagination` 和 `statusCounts`。可用 `page` 翻页、`q` 搜索任务标题、`tab` 筛选 `active`、`completed` 或 `failed`。省略 `tab` 查看全部。 |
+| `GET /api/downloads` | 返回 `items`、`pagination` 和 `statusCounts`。可用 `page` 翻页、`q` 搜索任务标题、`tab` 筛选 `active`、`completed` 或 `failed`。可选 `kind=music` 或 `kind=video`，省略时返回全部来源。 |
 | `GET /api/downloads/:id` | 读取 `download.status`、`download.progressPercent` 和 `download.failureReason`。状态为 `completed` 才表示下载完成。 |
 | `POST /api/downloads/:id/cancel` | 发送 `{}` 取消任务。成功返回 HTTP 204。 |
 | `POST /api/downloads/:id/retry` | 发送 `{}` 重试失败、取消或中断的任务。成功返回 HTTP 202。 |

@@ -132,6 +132,9 @@ The image includes [music-lib](https://github.com/guohuiyuan/music-lib/tree/1977
 2. Keep All services or select one service. Enter a song or artist and click Search.
 3. Scroll through the results with the search controls in view. Check the artist, album and duration to distinguish studio recordings from live versions.
 4. Click Download FLAC. The page switches to Active. Check Completed or Failed when the task finishes.
+5. Under Music, click Listen to play the track inline or Download file to save the original FLAC. Video previews still open in a separate page.
+
+All, Video and Music share one download queue. Status counts, title search and pagination follow the selected category. Tracks extracted from video URLs remain under Video.
 
 Only save music you have permission to download and archive. Search results do not guarantee access. Availability varies by network and account.
 
@@ -245,7 +248,7 @@ HTTP 202 confirms that a video or music download entered the queue. Replace `:id
 
 | Request | Usage |
 | --- | --- |
-| `GET /api/downloads` | Returns `items`, `pagination` and `statusCounts`. Use `page` for pagination, `q` to search task titles and `tab` to filter by `active`, `completed` or `failed`. Omit `tab` to see all tasks. |
+| `GET /api/downloads` | Returns `items`, `pagination` and `statusCounts`. Use `page` for pagination, `q` to search task titles and `tab` to filter by `active`, `completed` or `failed`. Use `kind=music` or `kind=video` to filter by source. Omit `kind` to include both. |
 | `GET /api/downloads/:id` | Read `download.status`, `download.progressPercent` and `download.failureReason`. Only `completed` indicates success. |
 | `POST /api/downloads/:id/cancel` | Send `{}` to cancel. Success returns HTTP 204. |
 | `POST /api/downloads/:id/retry` | Send `{}` to retry a failed, canceled or interrupted task. Success returns HTTP 202. |
