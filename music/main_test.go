@@ -128,3 +128,34 @@ func TestRemovedProvider(t *testing.T) {
 		}
 	}
 }
+
+func TestAnonymousSources(t *testing.T) {
+	for source, host := range map[string]string{"kuwo": "www.kuwo.cn", "migu": "music.migu.cn"} {
+		t.Setenv("VIDHARBOR_"+strings.ToUpper(source)+"_COOKIE_FILE", "missing-file")
+		if _, err := client(source, true); err != nil {
+			t.Fatal(err)
+		}
+		tr := providerTransport{source, transportFunc(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Scheme != "https" || r.URL.Host != host {
+				t.Fatal(r.URL)
+			}
+			return &http.Response{StatusCode: 200}, nil
+		})}
+		for _, target := range []string{"www.kuwo.cn", "music.migu.cn", host + ".example.org"} {
+			r, _ := http.NewRequest("GET", "http://"+target, nil)
+			if _, err := tr.RoundTrip(r); (err == nil) != (host == target) {
+				t.Fatal(target)
+			}
+		}
+	}
+}
+
+func TestMiguSearchTracks(t *testing.T) {
+	tracks := searchTracks([]model.Song{
+		{Name: "十年(国)（3D Audio）", Duration: 0},
+		{Name: "十年", Duration: 205, ID: "123|2|SQ", Extra: map[string]string{"content_id": "123", "format_type": "SQ", "resource_type": "2", "unknown": "omit"}},
+	}, "migu")
+	if len(tracks) != 1 || tracks[0].ID != "123" || len(tracks[0].Extra) != 3 || tracks[0].Extra["format_type"] != "SQ" {
+		t.Fatalf("%+v", tracks)
+	}
+}

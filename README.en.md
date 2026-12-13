@@ -2,7 +2,7 @@
 
 [中文](README.md) | English
 
-VidHarbor downloads videos and music for a single user on a trusted private network. Follow YouTube and Bilibili channels, submit individual video links, or search Kugou and NetEase Music. You choose what to archive.
+VidHarbor downloads videos and music for a single user on a trusted private network. Follow YouTube and Bilibili channels, submit individual video links, or search four music services. You choose what to archive.
 
 VidHarbor has no login or user isolation. It stores files locally by default. You can also mount a Synology share at `/downloads` in the container.
 
@@ -80,7 +80,7 @@ For music or a single video, go straight to Downloads. Follow these steps for ch
 | --- | --- | --- |
 | Channel subscriptions | YouTube `/channel/<id>` and `/@handle`; Bilibili `https://space.bilibili.com/<numeric-UID>` | YouTube excludes Shorts, live streams, and live replays. Bilibili includes only regular creator uploads and excludes posts, live streams, series, favorites, collection entry points, and audio. |
 | Direct downloads | Verified for public single videos or Reels from YouTube, Bilibili, X, and Facebook; public single-video Douyin URLs can be submitted; WeChat Channels share links are downloaded after Yuanbao resolution | Home pages, playlists, and collections are not expanded. A resource must resolve to exactly one entry. Login-required content needs a Cookie for the same platform. |
-| Music search | Search Kugou or NetEase Music by keyword and select individual FLAC tracks. | Search one service at a time. Availability depends on the recording, region and account permissions. |
+| Music search | Search Kuwo, Migu, Kugou and NetEase Music together or individually. | Availability depends on the recording, region and account permissions. |
 | Generic HTTPS probing | Other HTTPS links in the direct download form go through the yt-dlp single-resource probe. | Each link must resolve to one item with all required metadata. |
 | Bilibili | Regular videos; use `?p=<number>` to select a part in a multi-part video | The first part is selected when no part is specified. |
 | X | A specific video URL | Posts with multiple videos must include `/video/<number>`. |
@@ -129,19 +129,21 @@ Downloads opens the Completed tab by default. Active shows ongoing tasks. Failed
 The image includes [music-lib](https://github.com/guohuiyuan/music-lib/tree/19777370f7e476065fb4851590b1f3e787cb3124) (AGPL-3.0). No separate go-music-dl service is required.
 
 1. Open Downloads → Find music. The empty panel prompts you to search for a song or artist.
-2. Choose Kugou or NetEase Music. Enter a song or artist and click Search.
+2. Keep All services or select one service. Enter a song or artist and click Search.
 3. Scroll through the results with the search controls in view. Check the artist, album and duration to distinguish studio recordings from live versions.
 4. Click Download FLAC. The page switches to Active. Check Completed or Failed when the task finishes.
 
 Only save music you have permission to download and archive. Search results do not guarantee access. Availability varies by network and account.
 
-VidHarbor requests Hi-Res first, then lossless. It accepts FLAC only and never falls back to MP3. FFmpeg decodes the file to check for errors. The task fails if the duration differs from the search result by more than one second. VidHarbor copies the original audio and writes title, artist and album tags. These checks cannot establish the quality of the master recording.
+All services queries the four services in parallel and keeps results even if one service fails. Matching versions require identical nonempty titles, artists and albums, with durations within two seconds of the first choice. When the FLAC is unavailable, the request fails or the checksum or duration differs, VidHarbor tries the listed alternatives in order (Kuwo, Migu, Kugou, NetEase). Selecting a single service disables switching. Completed tasks show the actual source.
+
+VidHarbor requests Hi-Res first, then lossless. It accepts FLAC only and never falls back to MP3. FFmpeg decodes the file to check for errors. Kuwo and Migu also require a matching MD5 checksum of the decoded audio against the FLAC header. Only two known non-audio trailers are removed from Kuwo files. The duration tolerance is one second, or two seconds for Migu. VidHarbor copies the original audio and writes title, artist and album tags. These checks cannot establish the quality of the master recording.
 
 The default path is `/downloads/Music/<download-id>/<track-id>.flac`. Deleting a completed task also deletes its archived files.
 
 ### Separate music library on Synology (optional)
 
-Merge these entries into the existing service. Keep both `/data` and `/downloads`. Verify the volume number and grant the container user read and write access. Stop the service and back up the database and media before upgrading to schema version 10.
+Merge these entries into the existing service. Keep both `/data` and `/downloads`. Verify the volume number and grant the container user read and write access. Stop the service and back up the database and media before upgrading to schema version 11.
 
 ```yaml
 services:
@@ -165,7 +167,7 @@ Monthly tasks cannot be moved. Deletion targets only the individual file. Replac
 
 ### Optional music accounts
 
-Searches are anonymous. Downloads and retries read the selected service’s credentials from a file. The Authorization Management page handles video services separately. Each file contains the single-line Cookie header value without the `Cookie:` prefix.
+Searches are anonymous. Kuwo and Migu downloads are anonymous. Kugou and NetEase downloads and retries can use separate credential files. The Authorization Management page handles video services separately. Each file contains the single-line Cookie header value without the `Cookie:` prefix.
 
 - Kugou uses `VIDHARBOR_KUGOU_COOKIE_FILE`.
 - NetEase Music uses `VIDHARBOR_NETEASE_COOKIE_FILE`.
@@ -233,8 +235,8 @@ curl -sS -H "Origin: $base" -H "Content-Type: application/json" \
 
 ### Search for and download music
 
-1. Send `{"source":"kugou","query":"song artist"}` to `POST /api/downloads/music/search`. Choose `kugou` or `netease` and provide a nonblank query of up to 120 characters.
-2. Choose a recording from the response's `items`. Each item includes `source`, `id`, `name`, `artist`, `album`, `duration` in seconds and `selection`.
+1. Send `{"source":"all","query":"song artist"}` to `POST /api/downloads/music/search`. Choose `all`, `kuwo`, `migu`, `kugou` or `netease` and provide a nonblank query of up to 120 characters.
+2. Choose a recording from the response's `items`. Each item includes `source`, `id`, `name`, `artist`, `album`, `duration` in seconds and `selection`. If present, `alternateSources` lists other matching services in attempt order.
 3. Send only `{"selection":"signed value from the chosen result"}` to `POST /api/downloads/music`. Pass the exact `selection` value. Unsubmitted selections expire on restart. Search again to obtain a new one.
 
 ### Check tasks and retrieve files

@@ -43,6 +43,9 @@
               <form id="music-search" class="row g-2 flex-shrink-0">
                 <div class="col-12 col-sm-3">
                   <select name="source" class="form-select" aria-label="<%= t('music.provider') %>">
+                    <option value="all"><%= t('music.all') %></option>
+                    <option value="kuwo"><%= t('music.kuwo') %></option>
+                    <option value="migu"><%= t('music.migu') %></option>
                     <option value="kugou"><%= t('music.kugou') %></option>
                     <option value="netease"><%= t('music.netease') %></option>
                   </select>

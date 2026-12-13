@@ -615,6 +615,9 @@ function insertDownloads(
     );
     const downloads = prepared.map((value) => {
       assertNoExistingDownload(database, value.platform, value.platformVideoId);
+      for (const song of value.music?.alternatives ?? []) {
+        assertNoExistingDownload(database, 'music:' + song.source, song.id);
+      }
       const options = value.music ?? value.advancedOptions;
       const result = statement.run(
         value.sourceType,

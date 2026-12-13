@@ -30,6 +30,8 @@ const labelKeys = { pending: 'status.download.pending', downloading: 'status.dow
 const styles = { pending: 'text-bg-secondary', downloading: 'text-bg-primary', running: 'text-bg-primary', completed: 'text-bg-success', failed: 'text-bg-danger', canceled: 'text-bg-warning', interrupted: 'text-bg-warning', deleting: 'text-bg-secondary' };
 const platformLabels = { youtube: 'YouTube', bilibili: 'Bilibili', vimeo: 'Vimeo', twitter: 'X', facebook: 'Facebook', douyin: '抖音' };
 function platformLabel(platform) {
+  if (platform === 'music:kuwo') return t('music.kuwo');
+  if (platform === 'music:migu') return t('music.migu');
   if (platform === 'music:kugou') return t('music.kugou');
   if (platform === 'music:netease') return t('music.netease');
   return platform === 'weixin' ? t('platform.weixin') : (platformLabels[platform] ?? platform);
@@ -331,7 +333,10 @@ musicForm.addEventListener('submit', async (event) => {
       row.className = 'list-group-item d-flex align-items-center justify-content-between gap-3 px-0 py-3';
       const info = document.createElement('div');
       info.className = 'text-break';
+      const sources = [song.source, ...(song.alternateSources ?? [])]
+        .map((source) => platformLabel('music:' + source)).join(' → ');
       info.append(textElement('strong', 'd-block', song.name),
+        textElement('span', 'small d-block text-primary', sources),
         textElement('span', 'small text-secondary', [song.artist, song.album, formatDuration(song.duration)].filter(Boolean).join(' · ')));
       const save = textElement('button', 'btn btn-sm btn-outline-primary flex-shrink-0', t('music.save'));
       save.type = 'button';

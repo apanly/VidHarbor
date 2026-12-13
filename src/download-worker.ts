@@ -15,7 +15,7 @@ import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { DatabaseConnection } from './db/client.js';
 import { validateDownloadRoot } from './filesystem.js';
 import { checkMusicFileId, musicFileId } from './music-archive.js';
-import { downloadMusic } from './music.js';
+import { downloadMusic, songPage } from './music.js';
 import { formatFailureReason } from './redaction.js';
 import type {
   DownloadQueue,
@@ -489,9 +489,10 @@ export class DownloadWorker implements DownloadQueue {
       const outputName = weixinCookieFilePath === undefined
         ? '%(id)s'
         : download.platformVideoId;
-      const reportedPath = download.music
+      const music = download.music
         ? await downloadMusic(download.music, taskDirectory, operations.signal)
-        : await operations.downloadMedia({
+        : undefined;
+      const reportedPath = music?.path ?? await operations.downloadMedia({
             url: mediaUrl,
             outputTemplate: join(taskDirectory, `${outputName}.%(ext)s`),
             onProgress: persistProgress,
@@ -598,6 +599,8 @@ export class DownloadWorker implements DownloadQueue {
         `UPDATE downloads
          SET status = 'completed', output_path = ?, thumbnail_path = ?,
              output_size_bytes = ?, music_file_id = ?,
+             platform = coalesce(?, platform), platform_video_id = coalesce(?, platform_video_id),
+             source_url = coalesce(?, source_url), duration_seconds = coalesce(?, duration_seconds),
              progress_percent = 100,
              speed_text = NULL, eta_seconds = NULL, exit_code = 0,
              finished_at = ?
@@ -609,6 +612,10 @@ export class DownloadWorker implements DownloadQueue {
           thumbnailPath,
           downloadedFiles.mainSizeBytes,
           fileId,
+          music ? 'music:' + music.song.source : null,
+          music?.song.id ?? null,
+          music ? songPage(music.song) : null,
+          music?.song.duration ?? null,
           new Date().toISOString(),
           download.downloadId,
         );

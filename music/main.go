@@ -7,12 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/guohuiyuan/music-lib/kugou"
+	"github.com/guohuiyuan/music-lib/kuwo"
+	"github.com/guohuiyuan/music-lib/migu"
 	"github.com/guohuiyuan/music-lib/model"
 	"github.com/guohuiyuan/music-lib/netease"
 )
@@ -33,6 +36,12 @@ type provider interface {
 }
 
 func client(source string, download bool) (provider, error) {
+	switch source {
+	case "kuwo":
+		return kuwo.New(""), nil
+	case "migu":
+		return migu.New(""), nil
+	}
 	if source != "kugou" && source != "netease" {
 		return nil, errors.New("unknown music provider")
 	}
@@ -41,11 +50,11 @@ func client(source string, download bool) (provider, error) {
 		if path := os.Getenv("VIDHARBOR_" + strings.ToUpper(source) + "_COOKIE_FILE"); path != "" {
 			data, err := os.ReadFile(path)
 			if err != nil {
-				return nil, err
+				return nil, errCookie
 			}
 			cookie = strings.TrimSpace(string(data))
 			if cookie == "" || strings.ContainsAny(cookie, "\r\n") {
-				return nil, errors.New("invalid cookie file")
+				return nil, errCookie
 			}
 		}
 	}
@@ -68,6 +77,10 @@ func (t providerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	switch t.source {
 	case "kugou":
 		allowed = strings.HasSuffix(host, ".kugou.com")
+	case "kuwo":
+		allowed = strings.HasSuffix(host, ".kuwo.cn")
+	case "migu":
+		allowed = strings.HasSuffix(host, ".migu.cn")
 	case "netease":
 		allowed = host == "music.163.com" || strings.HasSuffix(host, ".music.163.com") || strings.HasSuffix(host, ".music.126.net")
 	}
@@ -87,9 +100,27 @@ func search(p provider, source, query string) error {
 	if err != nil {
 		return err
 	}
+	return json.NewEncoder(os.Stdout).Encode(searchTracks(songs, source))
+}
+
+func searchTracks(songs []model.Song, source string) []track {
 	results := make([]track, 0, len(songs))
 	for _, song := range songs {
 		item := track{Source: source, ID: song.ID, Name: song.Name, Artist: song.Artist, Album: song.Album, Duration: song.Duration}
+		if source == "migu" {
+			// music-lib 的复合 ID 包含竖线。用内容 ID 归档，保留解析所需的原始字段。
+			item.ID = song.Extra["content_id"]
+			// 咪咕的部分 3D 版本没有时长，无法核对完整性。
+			if song.Duration == 0 {
+				continue
+			}
+			item.Extra = make(map[string]string)
+			for _, key := range []string{"content_id", "resource_type", "format_type", "copyright_id", "song_id", "album_id"} {
+				if value, ok := song.Extra[key]; ok {
+					item.Extra[key] = value
+				}
+			}
+		}
 		if source == "kugou" {
 			item.Extra = make(map[string]string)
 			for _, key := range []string{"hash", "sq_hash", "res_hash", "album_audio_id", "album_id", "privilege"} {
@@ -98,8 +129,15 @@ func search(p provider, source, query string) error {
 		}
 		results = append(results, item)
 	}
-	return json.NewEncoder(os.Stdout).Encode(results)
+	return results
 }
+
+var (
+	errUnavailable = errors.New("lossless unavailable")
+	errMedia       = errors.New("audio request failed")
+	errFormat      = errors.New("expected native FLAC")
+	errCookie      = errors.New("cannot load music credentials")
+)
 
 func download(p provider, item track) error {
 	song := &model.Song{Source: item.Source, ID: item.ID, Name: item.Name, Artist: item.Artist, Album: item.Album, Duration: item.Duration, Extra: item.Extra}
@@ -112,19 +150,26 @@ func download(p provider, item track) error {
 		}
 	}
 	if err != nil || url == "" {
-		return errors.New("lossless unavailable")
+		var network net.Error
+		if errors.As(err, &network) {
+			return errMedia
+		}
+		return errUnavailable
 	}
 	res, err := (&http.Client{Timeout: 4 * time.Minute}).Get(url)
 	if err != nil {
-		return err
+		return errMedia
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return errors.New("audio request failed")
+		return errMedia
 	}
 	var signature [4]byte
-	if _, err = io.ReadFull(res.Body, signature[:]); err != nil || string(signature[:]) != "fLaC" {
-		return errors.New("expected native FLAC")
+	if _, err = io.ReadFull(res.Body, signature[:]); err != nil {
+		return errMedia
+	}
+	if string(signature[:]) != "fLaC" {
+		return errFormat
 	}
 	f, err := os.OpenFile("source.flac", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
@@ -135,6 +180,10 @@ func download(p provider, item track) error {
 	}
 	closeErr := f.Close()
 	if err != nil {
+		var local *os.PathError
+		if !errors.As(err, &local) {
+			return errMedia
+		}
 		return err
 	}
 	return closeErr
@@ -169,6 +218,16 @@ func main() {
 	if err := run(os.Args[1:]); err != nil {
 		// Upstream errors can contain credentials or signed URLs.
 		fmt.Fprintln(os.Stderr, "music operation failed")
+		switch err {
+		case errUnavailable:
+			os.Exit(10)
+		case errMedia:
+			os.Exit(11)
+		case errFormat:
+			os.Exit(12)
+		case errCookie:
+			os.Exit(13)
+		}
 		os.Exit(1)
 	}
 }

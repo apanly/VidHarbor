@@ -89,7 +89,7 @@ describe('music queue', () => {
     vi.mocked(downloadMusic).mockImplementation(async (song, cwd) => {
       const file = join(cwd, song.id + '.flac');
       await writeFile(file, 'fixture');
-      return file;
+      return { path: file, song };
     });
   });
   afterEach(async () => {
@@ -97,6 +97,29 @@ describe('music queue', () => {
     db.close();
     await rm(root, { recursive: true });
     vi.resetAllMocks();
+  });
+
+  it('records the actual service and blocks resubmission through the original selection', async () => {
+    const other = { ...track, source: 'migu' as const, id: '600908000006785071' };
+    const selected = { ...track, alternatives: [other] };
+    vi.mocked(downloadMusic).mockImplementationOnce(async (song, cwd) => {
+      const file = join(cwd, song.id + '.flac');
+      await writeFile(file, 'fixture');
+      return { path: file, song: other };
+    });
+    const body = { selection: musicResult(selected).selection };
+    const task = await createMusicDownload(db, root, body, worker);
+    await worker.waitForIdle();
+    expect(db.prepare('SELECT platform, platform_video_id, source_url FROM downloads').get()).toEqual({
+      platform: 'music:migu', platform_video_id: other.id,
+      source_url: 'https://music.migu.cn/v3/music/song/' + other.id,
+    });
+    const file = await getDownloadFile(db, root, task.id);
+    await file.handle.close();
+    expect(file.filename).toBe(track.id + '.flac');
+    await expect(createMusicDownload(db, root, body, worker)).rejects.toMatchObject({
+      code: 'DOWNLOAD_ALREADY_EXISTS',
+    });
   });
 
   it('rejects an unsigned selection before creating a task', async () => {
