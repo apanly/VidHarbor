@@ -10,9 +10,9 @@ Keep changes within the documented product boundary in `README.md`. New input fo
 - Go 1.25 or later for the bundled music executable. The Docker build includes the toolchain.
 - npm from the pinned lockfile workflow
 - Docker and Docker Compose for container validation
-- Docker Buildx with Linux AMD64 and ARM64 support for [manual image releases](docs/release.md). GitHub Actions runs checks without building or publishing Docker images.
+- Docker Buildx with Linux AMD64 and ARM64 support for [manual image releases](docs/release.md).
 
-Install dependencies and run the required checks:
+Install dependencies and run the checks locally before pushing changes.
 
 ```sh
 (cd music && go test ./... && go vet ./...)

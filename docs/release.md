@@ -1,6 +1,6 @@
 # 在本地打包并发布 VidHarbor
 
-维护者在本机用 Docker Buildx 构建 `linux/amd64` 和 `linux/arm64` 镜像，手动发布到 GitHub Container Registry（GHCR）。GitHub Actions 保留 Go 测试、应用测试、应用编译和 Compose 配置检查。推送代码或创建 PR 都不会构建或发布 Docker 镜像。
+维护者在本机运行测试、编译应用并检查 Compose 配置。检查通过后，用 Docker Buildx 构建 `linux/amd64` 和 `linux/arm64` 镜像，手动发布到 GitHub Container Registry（GHCR）。推送代码或创建 PR 不会触发 GitHub Actions。
 
 | 标签 | 用途 |
 | --- | --- |

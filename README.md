@@ -421,7 +421,7 @@ npm run build
 
 ## 项目文档
 
-- [本地打包与发布 Docker 镜像](https://github.com/apanly/VidHarbor/blob/main/docs/release.md)。推送代码只运行检查，不会更新 GHCR 的 `latest`。
+- [本地打包与发布 Docker 镜像](https://github.com/apanly/VidHarbor/blob/main/docs/release.md)。在本地运行检查。推送代码不会更新 GHCR 的 `latest`。
 - 文档索引：`docs/README.md`
 - 贡献指南：`CONTRIBUTING.md`
 - 安全策略：`SECURITY.md`

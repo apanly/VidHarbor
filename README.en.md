@@ -421,7 +421,7 @@ Real-site smoke tests are not part of the default test suite. Before upgrading p
 
 ## Project Documentation
 
-- [Build and publish Docker images locally (Chinese)](https://github.com/apanly/VidHarbor/blob/main/docs/release.md). Pushing source changes does not update the GHCR `latest` tag.
+- [Build and publish Docker images locally (Chinese)](https://github.com/apanly/VidHarbor/blob/main/docs/release.md). Run checks locally. Pushing source changes does not update the GHCR `latest` tag.
 - Documentation index: `docs/README.md`
 - Contributing guide: `CONTRIBUTING.md`
 - Security policy: `SECURITY.md`
