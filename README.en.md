@@ -136,6 +136,8 @@ The image includes [music-lib](https://github.com/guohuiyuan/music-lib/tree/1977
 
 All, Video and Music share one download queue. Status counts, title search and pagination follow the selected category. Tracks extracted from video URLs remain under Video.
 
+Each service has four seconds to check lossless URLs. A version is available if any source returns a URL. If no source returns one, incomplete checks give an unknown result. VidHarbor requests a fresh URL and verifies the FLAC at download time.
+
 Only save music you have permission to download and archive. Search results do not guarantee access. Availability varies by network and account.
 
 All services queries the four services in parallel and keeps results even if one service fails. Matching versions require identical nonempty titles, artists and albums, with durations within two seconds of the first choice. When the FLAC is unavailable, the request fails or the checksum or duration differs, VidHarbor tries the listed alternatives in order (Kuwo, Migu, Kugou, NetEase). Selecting a single service disables switching. Completed tasks show the actual source.
@@ -170,7 +172,7 @@ Monthly tasks cannot be moved. Deletion targets only the individual file. Replac
 
 ### Optional music accounts
 
-Searches are anonymous. Kuwo and Migu downloads are anonymous. Kugou and NetEase downloads and retries can use separate credential files. The Authorization Management page handles video services separately. Each file contains the single-line Cookie header value without the `Cookie:` prefix.
+Searches are anonymous. Kuwo and Migu downloads are anonymous. Kugou and NetEase lossless checks, downloads and retries can use separate credential files. The Authorization Management page handles video services separately. Each file contains the single-line Cookie header value without the `Cookie:` prefix.
 
 - Kugou uses `VIDHARBOR_KUGOU_COOKIE_FILE`.
 - NetEase Music uses `VIDHARBOR_NETEASE_COOKIE_FILE`.
@@ -239,7 +241,7 @@ curl -sS -H "Origin: $base" -H "Content-Type: application/json" \
 ### Search for and download music
 
 1. Send `{"source":"all","query":"song artist"}` to `POST /api/downloads/music/search`. Choose `all`, `kuwo`, `migu`, `kugou` or `netease` and provide a nonblank query of up to 120 characters.
-2. Choose a recording from the response's `items`. Each item includes `source`, `id`, `name`, `artist`, `album`, `duration` in seconds and `selection`. If present, `alternateSources` lists other matching services in attempt order.
+2. Choose a recording from the response's `items`. Each item includes `source`, `id`, `name`, `artist`, `album`, `duration` in seconds, `lossless` and `selection`. The `lossless` field reports `available`, `unavailable` or `unknown`. If present, `alternateSources` lists other matching services in attempt order.
 3. Send only `{"selection":"signed value from the chosen result"}` to `POST /api/downloads/music`. Pass the exact `selection` value. Unsubmitted selections expire on restart. Search again to obtain a new one.
 
 ### Check tasks and retrieve files

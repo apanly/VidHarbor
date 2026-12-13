@@ -25,6 +25,7 @@ interface Recording {
   readonly artist: string;
   readonly album: string;
   readonly duration: number;
+  readonly lossless?: 'available' | 'unavailable' | 'unknown';
   readonly extra?: Record<string, string>;
 }
 
@@ -72,10 +73,14 @@ function signSelection(payload: string): string {
 
 export function musicResult(track: MusicTrack) {
   const { source, id, artist, album, duration, name } = track;
-  const payload = Buffer.from(JSON.stringify(track)).toString('base64url');
+  const states = [track, ...(track.alternatives ?? [])].map((item) => item.lossless);
+  const lossless = states.includes('available') ? 'available'
+    : states.every((state) => state === 'unavailable') ? 'unavailable' : 'unknown';
+  // Availability is a search-time observation, not part of the persisted selection.
+  const payload = Buffer.from(JSON.stringify(track, (key, value) => key === 'lossless' ? undefined : value)).toString('base64url');
   const selection = payload + '.' + signSelection(payload);
   return {
-    source, id, artist, album, duration, name, selection,
+    source, id, artist, album, duration, name, selection, lossless,
     ...(track.alternatives && { alternateSources: track.alternatives.map((item) => item.source) }),
   };
 }
@@ -139,12 +144,13 @@ function mergeRecordings(lists: Recording[][]): MusicTrack[] {
 async function searchProvider(source: string, query: string): Promise<Recording[]> {
   let results: unknown;
   try {
-    const { stdout } = await run(executable, ['search', source, query.trim()], { timeout: 20_000 });
+    const { stdout } = await run(executable, ['search', source, query.trim()], { timeout: 24_000 });
     results = JSON.parse(stdout);
   } catch {
     throw new BusinessError('MUSIC_SEARCH_FAILED', 'music search failed');
   }
-  if (!Array.isArray(results) || !results.every((song) => isTrack(song, source))) {
+  if (!Array.isArray(results) || !results.every((song) => isTrack(song, source)
+    && (song.lossless === 'available' || song.lossless === 'unavailable' || song.lossless === 'unknown'))) {
     throw new BusinessError('MUSIC_SEARCH_FAILED', 'invalid music search response');
   }
   return results;

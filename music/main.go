@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/guohuiyuan/music-lib/kugou"
@@ -27,6 +29,7 @@ type track struct {
 	Artist   string            `json:"artist"`
 	Album    string            `json:"album"`
 	Duration int               `json:"duration"`
+	Lossless string            `json:"lossless"`
 	Extra    map[string]string `json:"extra,omitempty"`
 }
 
@@ -69,6 +72,7 @@ func client(source string, download bool) (provider, error) {
 type providerTransport struct {
 	source    string
 	transport http.RoundTripper
+	probe     context.Context
 }
 
 func (t providerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -87,7 +91,11 @@ func (t providerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	if !allowed || r.URL.User != nil || r.URL.Port() != "" || (r.URL.Scheme != "https" && r.URL.Scheme != "http") {
 		return nil, errors.New("untrusted music host")
 	}
-	req := r.Clone(r.Context())
+	ctx := r.Context()
+	if t.probe != nil {
+		ctx = t.probe
+	}
+	req := r.Clone(ctx)
 	req.URL.Scheme = "https"
 	// Do not forward synthetic client addresses inserted by music-lib.
 	req.Header.Del("X-Forwarded-For")
@@ -95,18 +103,46 @@ func (t providerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return t.transport.RoundTrip(req)
 }
 
-func search(p provider, source, query string) error {
+func search(p provider, source, query string, transport providerTransport) error {
 	songs, err := p.Search(query)
 	if err != nil {
 		return err
 	}
-	return json.NewEncoder(os.Stdout).Encode(searchTracks(songs, source))
+	items := searchTracks(songs, source)
+	// Search stays anonymous. Use the download account only to resolve audio URLs.
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	transport.probe = ctx
+	http.DefaultTransport = transport
+	// Give each worker its own provider client. Return unchecked tracks on timeout.
+	jobs := make(chan *track, len(items))
+	for i := range items {
+		jobs <- &items[i]
+	}
+	close(jobs)
+	var workers sync.WaitGroup
+	for range min(2, len(items)) {
+		account, err := client(source, true)
+		if err != nil {
+			break
+		}
+		workers.Go(func() {
+			for item := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				item.Lossless = checkLossless(ctx, account, *item)
+			}
+		})
+	}
+	workers.Wait()
+	return json.NewEncoder(os.Stdout).Encode(items)
 }
 
 func searchTracks(songs []model.Song, source string) []track {
 	results := make([]track, 0, len(songs))
 	for _, song := range songs {
-		item := track{Source: source, ID: song.ID, Name: song.Name, Artist: song.Artist, Album: song.Album, Duration: song.Duration}
+		item := track{Lossless: "unknown", Source: source, ID: song.ID, Name: song.Name, Artist: song.Artist, Album: song.Album, Duration: song.Duration}
 		if source == "migu" {
 			// music-lib 的复合 ID 包含竖线。用内容 ID 归档，保留解析所需的原始字段。
 			item.ID = song.Extra["content_id"]
@@ -139,22 +175,37 @@ var (
 	errCookie      = errors.New("cannot load music credentials")
 )
 
-func download(p provider, item track) error {
-	song := &model.Song{Source: item.Source, ID: item.ID, Name: item.Name, Artist: item.Artist, Album: item.Album, Duration: item.Duration, Extra: item.Extra}
-	var url string
-	var err error
-	for _, q := range []string{"hires", "lossless"} {
-		url, err = p.GetDownloadURLWithQuality(song, q)
-		if err == nil && url != "" {
-			break
-		}
+func checkLossless(ctx context.Context, p provider, item track) string {
+	_, err := losslessURL(p, item)
+	if ctx.Err() != nil || err == errMedia {
+		return "unknown"
 	}
-	if err != nil || url == "" {
+	if err != nil {
+		return "unavailable"
+	}
+	return "available"
+}
+
+func losslessURL(p provider, item track) (string, error) {
+	song := &model.Song{Source: item.Source, ID: item.ID, Name: item.Name, Artist: item.Artist, Album: item.Album, Duration: item.Duration, Extra: item.Extra}
+	failure := errUnavailable
+	for _, q := range []string{"hires", "lossless"} {
+		url, err := p.GetDownloadURLWithQuality(song, q)
+		if err == nil && url != "" {
+			return url, nil
+		}
 		var network net.Error
 		if errors.As(err, &network) {
-			return errMedia
+			failure = errMedia
 		}
-		return errUnavailable
+	}
+	return "", failure
+}
+
+func download(p provider, item track) error {
+	url, err := losslessURL(p, item)
+	if err != nil {
+		return err
 	}
 	res, err := (&http.Client{Timeout: 4 * time.Minute}).Get(url)
 	if err != nil {
@@ -199,11 +250,12 @@ func run(args []string) error {
 		return err
 	}
 	original := http.DefaultTransport
-	http.DefaultTransport = providerTransport{source, original}
+	transport := providerTransport{source: source, transport: original}
+	http.DefaultTransport = transport
 	defer func() { http.DefaultTransport = original }()
 	switch action {
 	case "search":
-		return search(p, source, input)
+		return search(p, source, input, transport)
 	case "download":
 		var item track
 		if json.Unmarshal([]byte(input), &item) != nil || item.Source != source || item.ID == "" {

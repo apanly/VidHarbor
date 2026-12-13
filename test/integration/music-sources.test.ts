@@ -12,8 +12,8 @@ vi.mock('node:child_process', () => ({
   execFile: Object.assign(() => {}, { [Symbol.for('nodejs.util.promisify.custom')]: run }),
 }));
 
-const song = { source: 'kuwo' as const, id: '1', name: '十年', artist: '陈奕迅', album: '黑白灰', duration: 205 };
-const other = { ...song, source: 'migu' as const, id: '2', duration: 207 };
+const song = { lossless: 'unavailable' as const, source: 'kuwo' as const, id: '1', name: '十年', artist: '陈奕迅', album: '黑白灰', duration: 205 };
+const other = { ...song, lossless: 'available' as const, source: 'migu' as const, id: '2', duration: 207 };
 const combined = { ...song, alternatives: [other] };
 let cwd: string;
 afterEach(async () => {
@@ -31,7 +31,13 @@ it('combines matching versions in service order and preserves the signed choices
   expect(tracks).toContainEqual(combined);
   const { selection, alternateSources } = musicResult(combined);
   expect(alternateSources).toEqual(['migu']);
-  expect(selectedTrack({ selection })).toEqual(combined);
+  expect(musicResult(combined).lossless).toBe('available');
+  expect(musicResult(song).lossless).toBe('unavailable');
+  expect(musicResult({ ...song, alternatives: [{ ...other, lossless: 'unknown' }] }).lossless).toBe('unknown');
+  const selected = selectedTrack({ selection });
+  expect(selected).not.toHaveProperty('lossless');
+  expect(selected.alternatives?.[0]).not.toHaveProperty('lossless');
+  expect(selected).toMatchObject({ id: '1', source: 'kuwo', alternatives: [{ id: '2', source: 'migu' }] });
   expect(parseMusicJob('music:kuwo', combined)).toEqual(combined);
 });
 
@@ -54,6 +60,11 @@ it('distinguishes a failed search from valid empty results and honors a single s
   expect(await searchMusic({ source: 'all', query: '十年' })).toEqual([]);
   run.mockRejectedValue(new Error('unavailable'));
   await expect(searchMusic({ source: 'all', query: '十年' })).rejects.toMatchObject({ code: 'MUSIC_SEARCH_FAILED' });
+});
+
+it.each([undefined, 'yes', false])('rejects unknown lossless states %j', async (lossless) => {
+  run.mockResolvedValueOnce({ stdout: JSON.stringify([{ ...song, lossless }]) });
+  await expect(searchMusic({ source: 'kuwo', query: '十年' })).rejects.toMatchObject({ code: 'MUSIC_SEARCH_FAILED' });
 });
 
 const md5 = '1234567890abcdef1234567890abcdef';

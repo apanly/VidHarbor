@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -18,7 +20,7 @@ func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 func TestProviderTransport(t *testing.T) {
 	sent := 0
-	tr := providerTransport{"kugou", transportFunc(func(r *http.Request) (*http.Response, error) {
+	tr := providerTransport{source: "kugou", transport: transportFunc(func(r *http.Request) (*http.Response, error) {
 		sent++
 		if r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Real-IP") != "" {
 			t.Fatal("synthetic address headers were forwarded")
@@ -53,6 +55,9 @@ type fakeProvider struct {
 func (p *fakeProvider) Search(string) ([]model.Song, error) { panic("unexpected search") }
 func (p *fakeProvider) GetDownloadURLWithQuality(s *model.Song, q string) (string, error) {
 	p.qualities = append(p.qualities, q)
+	if p.available == "timeout" {
+		return "", context.DeadlineExceeded
+	}
 	if q == p.available {
 		return "https://audio.kugou.com/file", nil
 	}
@@ -135,7 +140,7 @@ func TestAnonymousSources(t *testing.T) {
 		if _, err := client(source, true); err != nil {
 			t.Fatal(err)
 		}
-		tr := providerTransport{source, transportFunc(func(r *http.Request) (*http.Response, error) {
+		tr := providerTransport{source: source, transport: transportFunc(func(r *http.Request) (*http.Response, error) {
 			if r.URL.Scheme != "https" || r.URL.Host != host {
 				t.Fatal(r.URL)
 			}
@@ -157,5 +162,25 @@ func TestMiguSearchTracks(t *testing.T) {
 	}, "migu")
 	if len(tracks) != 1 || tracks[0].ID != "123" || len(tracks[0].Extra) != 3 || tracks[0].Extra["format_type"] != "SQ" {
 		t.Fatalf("%+v", tracks)
+	}
+}
+
+func TestSearchLossless(t *testing.T) {
+	for _, tc := range []struct{ quality, want string }{
+		{"hires", "available"}, {"lossless", "available"}, {"high", "unavailable"}, {"timeout", "unknown"},
+	} {
+		items := searchTracks([]model.Song{{ID: "1"}}, "kugou")
+		items[0].Lossless = checkLossless(t.Context(), &fakeProvider{available: tc.quality}, items[0])
+		data, err := json.Marshal(items)
+		if err != nil || strings.Contains(string(data), "https://") || items[0].Lossless != tc.want {
+			t.Fatalf("search result %s, %v", data, err)
+		}
+	}
+	items := searchTracks([]model.Song{{ID: "1"}}, "kugou")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	items[0].Lossless = checkLossless(ctx, &fakeProvider{available: "hires"}, items[0])
+	if items[0].Lossless != "unknown" {
+		t.Fatal(items)
 	}
 }

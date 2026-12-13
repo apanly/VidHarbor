@@ -44,6 +44,7 @@ const stateMapContracts = {
     labelKeys: { success: 'status.check.success', no_updates: 'status.check.no_updates', failed: 'status.check.failed' },
   },
   'downloads.js': {
+    losslessKeys: { available: 'music.lossless.available', unavailable: 'music.lossless.unavailable', unknown: 'music.lossless.unknown' },
     labelKeys: { pending: 'status.download.pending', downloading: 'status.download.downloading', running: 'status.download.running', completed: 'status.download.completed', failed: 'status.download.failed', canceled: 'status.download.canceled', interrupted: 'status.download.interrupted', deleting: 'status.download.deleting' },
   },
   'channels.js': {

@@ -405,6 +405,7 @@ form.addEventListener('submit', async (event) => { event.preventDefault(); const
 load().catch((error) => showError(pageError, error));
 
 const musicForm = document.querySelector('#music-search');
+const losslessKeys = { available: 'music.lossless.available', unavailable: 'music.lossless.unavailable', unknown: 'music.lossless.unknown' };
 const musicResults = document.querySelector('#music-results');
 const musicPrompt = document.querySelector('#music-prompt');
 const musicError = document.querySelector('#music-error');
@@ -445,7 +446,7 @@ musicForm.addEventListener('submit', async (event) => {
       const sources = [song.source, ...(song.alternateSources ?? [])]
         .map((source) => platformLabel('music:' + source)).join(' → ');
       info.append(textElement('strong', 'd-block', song.name),
-        textElement('span', 'small d-block text-primary', sources),
+        textElement('span', 'small d-block text-primary', sources + ' · ' + t(fixedValue(losslessKeys, song.lossless))),
         textElement('span', 'small text-secondary', [song.artist, song.album, formatDuration(song.duration)].filter(Boolean).join(' · ')));
       const save = textElement('button', 'btn btn-sm btn-outline-primary flex-shrink-0', t('music.save'));
       save.type = 'button';
